@@ -2,12 +2,13 @@
 # byte decoder and SHA-256, as one Lake package.
 #
 # Changed from Kraken's lakefile.toml at f354d1e3 (see NOTICE): the package is
-# graken, and Doppio's libraries (519cff1) follow Kraken's, built with the
-# options Doppio builds them with. Kraken's part is as it was.
+# graken, Doppio's libraries (519cff1) follow Kraken's, built with the
+# options Doppio builds them with, and Graken's own libraries follow those.
+# Kraken's part is as it was.
 name = "graken"
 version = "0.1.0"
 defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel",
-  "AsmRead", "X86WP", "ConLecheStatement", "Doppio"]
+  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken"]
 requiresModuleSystem = true
 
 [leanOptions]
@@ -65,3 +66,11 @@ leanOptions = { weak.Elab.async = false }
 [[lean_lib]]
 name = "Doppio"
 globs = ["Doppio.+"]
+
+# Graken's own library (Apache 2.0, not from Kraken or Doppio): the NASM
+# reader (Graken.Nasm), compiled with Elab.async off, as AsmRead is.
+[[lean_lib]]
+name = "Graken"
+globs = ["Graken.*"]
+leanOptions = { weak.Elab.async = false }
+
