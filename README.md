@@ -81,6 +81,9 @@ python3 Kraken/AArch64/Test/asm_tests.py Kraken/AArch64/Test/asm  # an AArch64 c
 python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed 1
 ```
 
+CI (`.github/workflows/ci.yml`) runs `lake build` and all four on
+ubuntu-latest.
+
 ## Plans
 
 Next come a reader for NASM-syntax assembly beside AsmRead's AT&T one (N1),

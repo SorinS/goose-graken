@@ -1,0 +1,88 @@
+# Graken: lake build of every library and executable, and Kraken's own tests:
+# its x86-64 and AArch64 test programs run in Kraken's semantics against the
+# processor, Intel SDE and QEMU, and its differential fuzzers. The test jobs
+# are Kraken's (lean_action_ci.yml at f354d1e3), with elan installed as
+# goose-lean's asm workflow installs it, in place of lean-action, and each
+# builds only the runners its tests use.
+name: ci
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: lake build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake build
+
+  x64-asm-tests:
+    name: X64 ASM tests (native and Intel SDE)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake build krakenrunner_x64 att2intel
+      - run: bash tool/get-sde.sh
+      - name: Allow Intel SDE to attach on the CI runner
+        run: sudo sysctl -w kernel.yama.ptrace_scope=0
+      - run: python3 Kraken/X64/Test/asm_tests.py Kraken/X64/Test/asm
+
+  x64-fuzzer:
+    name: X64 differential fuzzer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - run: lake build krakenrunner_x64
+      - run: python3 Kraken/X64/Test/fuzz_x64.py --batches 10 --batch-size 100 --seed 1
+      - run: bash tool/get-sde.sh
+      - name: Allow Intel SDE to attach on the CI runner
+        run: sudo sysctl -w kernel.yama.ptrace_scope=0
+      - run: python3 Kraken/X64/Test/fuzz_x64.py --avx512 --sde --batches 3 --batch-size 100 --seed 1
+
+  aarch64-asm-tests:
+    name: AArch64 ASM tests (QEMU)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install AArch64 cross-assembler and QEMU
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user
+      - run: lake build krakenrunner_aarch64
+      - run: python3 Kraken/AArch64/Test/asm_tests.py Kraken/AArch64/Test/asm
+
+  aarch64-fuzzer:
+    name: AArch64 differential fuzzer
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -o elan-init.sh
+          sh elan-init.sh -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Install AArch64 cross-assembler and QEMU
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu qemu-user
+      - run: lake build krakenrunner_aarch64
+      - run: python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed 1

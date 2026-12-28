@@ -34,6 +34,8 @@ Kraken
   AGENTS.md           (pull requests, reviews, generated content, and the
                       instructions to agents that point to it), which does
                       not apply to this repository
+  .github/workflows/  left out: replaced by .github/workflows/ci.yml, which
+  lean_action_ci.yml  runs the same tests, with elan in place of lean-action
 
 
 Doppio
