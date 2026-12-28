@@ -817,6 +817,73 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
       return some (← avx ops .W128 (.vmovOut n (← toRM n d) s))
     | _, _ => throw s!"'{mn}' takes an xmm register and a {n.bits}-bit register or memory operand"
   | "vzeroupper" => arity mn ops 0; return some (.avx .W64 .W128 .vzeroupper)
+  -- Graken S1: the VEX forms of the integer, AES, PCLMULQDQ and GFNI instructions, and AVX2's permutes,
+  -- broadcasts, blends and variable shifts. They take the VEX registers (xmm0..xmm15, ymm0..ymm15).
+  | "vpmulhw" | "vpmuludq" | "vaesenc" | "vaesenclast" | "vaesdec" | "vaesdeclast" | "vgf2p8mulb" | "vpermd" =>
+    let ⟨w, d, a, b⟩ ← three .vex
+    if mn == "vpermd" && w != .W256 then throw "'vpermd' takes ymm registers"
+    return some (← avx ops w (match mn with
+      | "vpmulhw" => .vpmulhw d a b | "vpmuludq" => .vpmuludq d a b | "vaesenc" => .vaesenc d a b
+      | "vaesenclast" => .vaesenclast d a b | "vaesdec" => .vaesdec d a b | "vaesdeclast" => .vaesdeclast d a b
+      | "vgf2p8mulb" => .vgf2p8mulb d a b | _ => .vperm .W32 d a b))
+  | "vaesimc" =>
+    let ⟨w, d, s⟩ ← two .vex false
+    unless w == .W128 do throw "'vaesimc' takes xmm registers"
+    return some (← avx ops w (.vaesimc d s))
+  | "vptest" => let ⟨w, a, b⟩ ← two .vex false; return some (← avx ops w (.vptest a b))
+  | "vpshufd" | "vpshufhw" | "vpshuflw" | "vaeskeygenassist" | "vpermq" | "vpslldq" | "vpsrldq" =>
+    arity mn ops 3
+    checkEnc mn .vex ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let w ← avxWidthOf mn (ops.take 2)
+    if mn == "vaeskeygenassist" && w != .W128 then throw "'vaeskeygenassist' takes xmm registers"
+    if mn == "vpermq" && w != .W256 then throw "'vpermq' takes ymm registers"
+    let d ← toARM w ops[0]!
+    let s ← toARM w ops[1]!
+    let i ← imm8 ops[2]!
+    return some (← avx ops w (match mn with
+      | "vpshufd" => .vpshufd d s i | "vpshufhw" => .vpshufhw d s i | "vpshuflw" => .vpshuflw d s i
+      | "vaeskeygenassist" => .vaeskeygenassist d s i | "vpermq" => .vpermq d s i
+      | "vpslldq" => .vpslldq d s i | _ => .vpsrldq d s i))
+  | "vpalignr" | "vpblendw" | "vpclmulqdq" | "vgf2p8affineqb" | "vgf2p8affineinvqb" | "vpblendd" =>
+    arity mn ops 4
+    checkEnc mn .vex ops
+    if ops[0]!.isMem || ops[1]!.isMem then throw s!"'{mn}' takes registers but for its last source"
+    let w ← avxWidthOf mn (ops.take 3)
+    let d ← toARM w ops[0]!
+    let a ← toARM w ops[1]!
+    let b ← toARM w ops[2]!
+    let i ← imm8 ops[3]!
+    return some (← avx ops w (match mn with
+      | "vpalignr" => .vpalignr d a b i | "vpblendw" => .vpblendw d a b i | "vpclmulqdq" => .vpclmulqdq d a b i
+      | "vgf2p8affineqb" => .vgf2p8affineqb d a b i | "vgf2p8affineinvqb" => .vgf2p8affineinvqb d a b i
+      | _ => .vpblendd d a b i))
+  | "vpclmullqlqdq" | "vpclmulhqlqdq" | "vpclmullqhqdq" | "vpclmulhqhqdq" =>
+    let ⟨w, d, a, b⟩ ← three .vex
+    let i : Int64 := match mn with
+      | "vpclmullqlqdq" => 0x00 | "vpclmulhqlqdq" => 0x01 | "vpclmullqhqdq" => 0x10 | _ => 0x11
+    return some (← avx ops w (.vpclmulqdq d a b (.int64 i)))
+  | "vpblendvb" =>
+    arity mn ops 4
+    checkEnc mn .vex ops
+    if ops[0]!.isMem || ops[1]!.isMem || ops[3]!.isMem then
+      throw "'vpblendvb' takes registers but for its second source"
+    let w ← avxWidthOf mn ops
+    return some (← avx ops w (.vpblendvb (← toARM w ops[0]!) (← toARM w ops[1]!) (← toARM w ops[2]!) (← toAReg w ops[3]!)))
+  | "vinserti128" =>
+    arity mn ops 4
+    checkEnc mn .vex ops
+    if ops[0]!.isMem || ops[1]!.isMem then throw s!"'{mn}' takes registers but for its last source"
+    let w ← avxWidthOf mn (ops.take 2)
+    unless w == .W256 do throw "'vinserti128' takes ymm registers"
+    checkMemBits mn ops[2]! 128
+    return some (← avx ops .W256 (.vinserti128 (← toARM .W256 ops[0]!) (← toARM .W256 ops[1]!) (← toARM .W128 ops[2]!) (← imm8 ops[3]!)))
+  | "vextracti128" =>
+    arity mn ops 3
+    checkEnc mn .vex ops
+    let .avx ⟨.W256, s⟩ := ops[1]! | throw "the source of 'vextracti128' is a ymm register"
+    checkMemBits mn ops[0]! 128
+    return some (← avx ops .W256 (.vextracti128 (← toARM .W128 ops[0]!) s (← imm8 ops[2]!)))
   | _ => pure ()
   -- lane-suffixed families
   let lane (stem : String) : Option Width :=
@@ -915,16 +982,83 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
     if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
     let w ← avxWidthOf mn (ops.take 2)
     return some (← avx ops w (.vpror n (← toARM w ops[0]!) (← toARM w ops[1]!) (← imm8 ops[2]!)))
-  if let some n := bwdq "vpsll" <|> bwdq "vpsrl" then
+  if let some n := bwdq "vpsll" <|> bwdq "vpsrl" <|> bwdq "vpsra" then
     if n == .W8 then throw s!"unknown instruction '{mn}'"
+    let sra := mn.startsWith "vpsra"
+    if sra && n == .W64 then throw s!"'{mn}' (EVEX only) is not supported"
     arity mn ops 3
-    checkEnc mn .vexEvex ops
+    checkEnc mn (if sra then .vex else .vexEvex) ops
     if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
     let w ← avxWidthOf mn (ops.take 2)
     let d ← toARM w ops[0]!
     let s ← toARM w ops[1]!
     let c ← count ops[2]!
-    return some (← avx ops w (if mn.startsWith "vpsll" then .vpsll n d s c else .vpsrl n d s c))
+    return some (← avx ops w (if mn.startsWith "vpsll" then .vpsll n d s c
+      else if sra then .vpsra n d s c else .vpsrl n d s c))
+  -- Graken S1: the VEX lane families
+  if let some n := bwdq "vpsub" then
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpsub n d a b))
+  if let some n := bwdq "vpmull" then
+    unless n == .W16 || n == .W32 do throw s!"unknown instruction '{mn}'"
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpmull n d a b))
+  if let some n := bwdq "vpcmpeq" then
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpcmpeq n d a b))
+  if let some n := bwdq "vpcmpgt" then
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpcmpgt n d a b))
+  for stem in ["vpminu", "vpmins", "vpmaxu", "vpmaxs"] do
+    if let some n := bwdq stem then
+      if n == .W64 then throw s!"'{mn}' (EVEX only) is not supported"
+      let ⟨w, d, a, b⟩ ← three .vex
+      return some (← avx ops w (match stem with
+        | "vpminu" => .vpminu n d a b | "vpmins" => .vpmins n d a b | "vpmaxu" => .vpmaxu n d a b
+        | _ => .vpmaxs n d a b))
+  if let some n := packW "vpackss" then
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpackss n d a b))
+  if let some n := packW "vpackus" then
+    let ⟨w, d, a, b⟩ ← three .vex; return some (← avx ops w (.vpackus n d a b))
+  for stem in ["vpsllv", "vpsrlv", "vpsrav"] do
+    if let some n := bwdq stem then
+      unless n == .W32 || (n == .W64 && stem != "vpsrav") do throw s!"'{mn}' (EVEX only) is not supported"
+      let ⟨w, d, a, b⟩ ← three .vex
+      return some (← avx ops w (match stem with
+        | "vpsllv" => .vpsllv n d a b | "vpsrlv" => .vpsrlv n d a b | _ => .vpsrav n d a b))
+  if let some n := bwdq "vpextr" then
+    arity mn ops 3
+    checkEnc mn .vex ops
+    let .avx ⟨.W128, src⟩ := ops[1]! | throw s!"the source of '{mn}' is an xmm register"
+    let ⟨_, d⟩ ← laneGp mn n ops[0]!
+    return some (← avx ops .W128 (.vpextr n d src (← imm8 ops[2]!)))
+  if let some n := bwdq "vpinsr" then
+    arity mn ops 4
+    checkEnc mn .vex ops
+    let .avx ⟨.W128, d⟩ := ops[0]! | throw s!"the destination of '{mn}' is an xmm register"
+    let .avx ⟨.W128, a⟩ := ops[1]! | throw s!"the first source of '{mn}' is an xmm register"
+    let ⟨_, s⟩ ← laneGp mn n ops[2]!
+    return some (← avx ops .W128 (.vpinsr n d a s (← imm8 ops[3]!)))
+  if let some (n, m) := extend "vpmovzx" <|> extend "vpmovsx" then
+    arity mn ops 2
+    checkEnc mn .vex ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let w ← avxWidthOf mn [ops[0]!]
+    let d ← toARM w ops[0]!
+    checkMemBits mn ops[1]! (w.bits / m.bits * n.bits)
+    let s ← match ops[1]! with
+      | .avx ⟨.W128, r⟩ => pure (AvxRegOrMem.avx r)
+      | .mem _ a _ => pure (AvxRegOrMem.mem a)
+      | o => throw s!"the source of '{mn}' is an xmm register or memory, not {o.describe}"
+    return some (← avx ops w (if mn.startsWith "vpmovzx" then .vpmovzx n m d s else .vpmovsx n m d s))
+  if let some n := bwdq "vpbroadcast" then
+    arity mn ops 2
+    checkEnc mn .vex ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let w ← avxWidthOf mn [ops[0]!]
+    let d ← toARM w ops[0]!
+    checkMemBits mn ops[1]! n.bits
+    let s ← match ops[1]! with
+      | .avx ⟨.W128, r⟩ => pure (AvxRegOrMem.avx r)
+      | .mem _ a _ => pure (AvxRegOrMem.mem a)
+      | o => throw s!"the source of '{mn}' is an xmm register or memory, not {o.describe}"
+    return some (← avx ops w (.vpbroadcast n d s))
   return none
 
 /-- The prefixes the reader takes before an instruction. -/

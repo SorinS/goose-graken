@@ -76,8 +76,25 @@ def AvxOperation.usedLabels {w} : AvxOperation w → List Label
     d.usedLabels ++ m.usedLabels ++ i.usedLabels
   | .vpadd _ d m₁ m₂ | .vpshufb d m₁ m₂ | .vpermi2 _ d m₁ m₂
   | .vpand d m₁ m₂ | .vpandn d m₁ m₂ | .vpor d m₁ m₂ | .vpxor d m₁ m₂
-  | .vpunpckl _ d m₁ m₂ | .vpunpckh _ d m₁ m₂ =>
+  | .vpunpckl _ d m₁ m₂ | .vpunpckh _ d m₁ m₂
+  | .vpsub _ d m₁ m₂ | .vpmull _ d m₁ m₂ | .vpmulhw d m₁ m₂ | .vpmuludq d m₁ m₂ | .vpcmpeq _ d m₁ m₂
+  | .vpcmpgt _ d m₁ m₂ | .vpminu _ d m₁ m₂ | .vpmins _ d m₁ m₂ | .vpmaxu _ d m₁ m₂ | .vpmaxs _ d m₁ m₂
+  | .vpackss _ d m₁ m₂ | .vpackus _ d m₁ m₂ | .vaesenc d m₁ m₂ | .vaesenclast d m₁ m₂ | .vaesdec d m₁ m₂
+  | .vaesdeclast d m₁ m₂ | .vgf2p8mulb d m₁ m₂ | .vperm _ d m₁ m₂ | .vpsllv _ d m₁ m₂ | .vpsrlv _ d m₁ m₂
+  | .vpsrav _ d m₁ m₂ =>
     d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels
+  | .vpblendvb d m₁ m₂ _ => d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels
+  | .vpalignr d m₁ m₂ i | .vpblendw d m₁ m₂ i | .vpclmulqdq d m₁ m₂ i | .vgf2p8affineqb d m₁ m₂ i
+  | .vgf2p8affineinvqb d m₁ m₂ i | .vinserti128 d m₁ m₂ i | .vpblendd d m₁ m₂ i =>
+    d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels ++ i.usedLabels
+  | .vpmovzx _ _ d m | .vpmovsx _ _ d m | .vptest d m | .vaesimc d m | .vpbroadcast _ d m =>
+    d.usedLabels ++ m.usedLabels
+  | .vpslldq d m i | .vpsrldq d m i | .vpshufd d m i | .vpshufhw d m i | .vpshuflw d m i
+  | .vaeskeygenassist d m i | .vpermq d m i => d.usedLabels ++ m.usedLabels ++ i.usedLabels
+  | .vextracti128 d _ i => d.usedLabels ++ i.usedLabels
+  | .vpsra _ d m c => d.usedLabels ++ m.usedLabels ++ c.usedLabels
+  | .vpextr _ d _ i => d.usedLabels ++ i.usedLabels
+  | .vpinsr _ _ _ m i => m.usedLabels ++ i.usedLabels
   | .vpternlogd d m₁ m₂ i | .vshufps d m₁ m₂ i | .vinserti64x4 d m₁ m₂ i | .vperm2i128 d m₁ m₂ i =>
     d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels ++ i.usedLabels
   | .psll _ d c | .psrl _ d c | .psra _ d c => d.usedLabels ++ c.usedLabels

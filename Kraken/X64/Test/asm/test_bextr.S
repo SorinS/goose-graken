@@ -1,6 +1,7 @@
 # Undefined flags: af, sf, pf
 # Test: bextr (BMI1) extracts the field its control register gives (start in the low byte,
 # length in the next), with starts and lengths past the width; zf set, cf and of cleared
+# Requires: bmi1
 
 movq $1311768467463790320, %rbx
 movq $2056, %rcx

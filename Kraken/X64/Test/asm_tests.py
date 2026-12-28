@@ -24,7 +24,8 @@ NATIVE_X64 = platform.system() == "Linux" and platform.machine().lower() in ("x8
 REGS = ["rax", "rbx", "rcx", "rdx", "rsi", "rdi", "rsp", "rbp",
         "r8", "r9", "r10", "r11", "r12", "r13", "r14", "r15"]
 ZMMS = [f"zmm{i}" for i in range(32)]
-HAS_AVX512 = NATIVE_X64 and "avx512f" in Path("/proc/cpuinfo").read_text().split()
+CPU_FLAGS = set(Path("/proc/cpuinfo").read_text().split()) if NATIVE_X64 else set()
+HAS_AVX512 = "avx512f" in CPU_FLAGS
 VECTOR_BYTES = 64
 # Maps each flag to its bit in the EFLAGS register.
 FLAG_MAP = {"cf": 0, "pf": 2, "af": 4, "zf": 6, "sf": 7, "df": 10, "of": 11}
@@ -217,8 +218,17 @@ def get_undefined_flags(path: Path) -> List[str]:
         return [f.strip() for f in raw_flags.split(",") if f.strip()]
     return []
 
-def requires_avx512(path: Path) -> bool:
-    return "# Requires: avx512f" in path.read_text().splitlines()
+def requirements(path: Path) -> List[str]:
+    """The CPU flags (as /proc/cpuinfo names them) that the test's `# Requires:` lines list: a host without
+    one of them does not run the test natively."""
+    out = []
+    for line in path.read_text().splitlines():
+        if line.startswith("# Requires:"):
+            out += [f for f in re.split(r"[ ,]+", line.split(":", 1)[1]) if f]
+    return out
+
+def missing_requirements(path: Path) -> List[str]:
+    return [f for f in requirements(path) if f not in CPU_FLAGS]
 
 def compare_states(real: ExecutionState, kraken: ExecutionState, undefined_flags: List[str],
                    reference_name: str = "native") -> List[str]:
@@ -311,7 +321,8 @@ def test_file(path: Path) -> Tuple[bool, str]:
     print(f"{path.name:50}", end="", flush=True)
 
     references = []
-    if HAS_AVX512 or not requires_avx512(path):
+    missing = missing_requirements(path)
+    if NATIVE_X64 and not missing:
         references.append(("native", ()))
     if SDE_RUNNER:
         references.append(("SDE", (SDE_RUNNER, "-gnr", "--")))
@@ -328,7 +339,8 @@ def test_file(path: Path) -> Tuple[bool, str]:
         return False, kraken_err
 
     if not references:
-        print(f"[{Color.CYAN}SKIP{Color.RESET}] (needs AVX-512F or SDE)")
+        needs = " ".join(missing) if NATIVE_X64 else "an x86-64 Linux host"
+        print(f"[{Color.CYAN}SKIP{Color.RESET}] (needs {needs} or SDE)")
         return True, ""
 
     undefined_flags = get_undefined_flags(path)

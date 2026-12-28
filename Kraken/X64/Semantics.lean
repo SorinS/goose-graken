@@ -1270,6 +1270,126 @@ match i with
   | .movIn _ dst src => src.interp s p (fun v s => next (s.setAvxLegacyReg dst (v.zeroExtend _)))
   | .movOut n dst src => s.set dst ((s.zmms.get src).take n.bits) p next
   | .movq dst src => next (s.setAvxLegacyReg dst (((s.zmms.get src).take 64).zeroExtend _))
+  -- VEX: the first source is `SRC1` (`a`), the second `SRC2` (`b`); no alignment check.
+  | .vpsub n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (· - ·) a b) p next))
+  | .vpmull n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (· * ·) a b) p next))
+  | .vpmulhw dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp .W16 (fun x y => BitVec.ofInt 16 ((x.toInt * y.toInt) >>> 16)) a b) p next))
+  | .vpmuludq dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (a.mulEvenDwords b) p next))
+  | .vpcmpeq n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if x == y then BitVec.allOnes _ else 0) a b) p next))
+  | .vpcmpgt n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then BitVec.allOnes _ else 0) a b) p next))
+  | .vpminu n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.ult y then x else y) a b) p next))
+  | .vpmins n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.slt y then x else y) a b) p next))
+  | .vpmaxu n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.ult x then x else y) a b) p next))
+  | .vpmaxs n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then x else y) a b) p next))
+  | .vpackss n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (BitVec.pack n.bits true a b) p next))
+  | .vpackus n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (BitVec.pack n.bits false a b) p next))
+  | .vpsra n dst src count =>
+    count.interp s p (fun c s => src.interp s p (fun a s =>
+      s.setAvx dst (a.mapLanes n.toLaneWidth (·.sshiftRight c)) p next))
+  | .vpslldq dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.byteShiftLeft ((imm.interp! p).toBitVec.take 8).toNat) p next)
+  | .vpsrldq dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.byteShiftRight ((imm.interp! p).toBitVec.take 8).toNat) p next)
+  | .vpextr n dst src imm =>
+    let i := ((imm.interp! p).toBitVec.take 8).toNat % (128 / n.bits)
+    s.set dst (((s.zmms.get src).lane n.bits i).zeroExtend _) p next
+  | .vpinsr n dst src1 src2 imm =>
+    src2.interp s p (fun v s =>
+      let i := ((imm.interp! p).toBitVec.take 8).toNat % (128 / n.bits)
+      next (s.setAvxReg dst ((s.zmms.get src1).insertLane n.bits i (v.take n.bits))))
+  | .vpmovzx n m dst src =>
+    src.interpPart (w.bits / m.bits * n.bits) s p (fun v s =>
+      s.setAvx dst (BitVec.extendLanes w.bits n.bits m.bits false v) p next)
+  | .vpmovsx n m dst src =>
+    src.interpPart (w.bits / m.bits * n.bits) s p (fun v s =>
+      s.setAvx dst (BitVec.extendLanes w.bits n.bits m.bits true v) p next)
+  | .vptest a b =>
+    b.interp s p (fun y s => a.interp s p (fun x s =>
+      let cf := (~~~x &&& y) == 0
+      let zf := (x &&& y) == 0
+      next { s with status := { cf, pf := false, af := false, zf, sf := false, of := false } }))
+  | .vpblendvb dst src1 src2 mask =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.blendBytes b (s.zmms.get mask)) p next))
+  | .vpshufd dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.shuffleDwords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .vpshufhw dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.shuffleHighWords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .vpshuflw dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.shuffleLowWords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .vpalignr dst src1 src2 imm =>
+    src2.interp s p (fun lo s => src1.interp s p (fun hi s =>
+      s.setAvx dst (hi.alignBytes lo ((imm.interp! p).toBitVec.take 8)) p next))
+  | .vpblendw dst src1 src2 imm =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.blendWords b ((imm.interp! p).toBitVec.take 8)) p next))
+  | .vaesenc dst src1 src2 =>
+    src2.interp s p (fun k s => src1.interp s p (fun a s => s.setAvx dst (BitVec.blocks Aes.encRound a k) p next))
+  | .vaesenclast dst src1 src2 =>
+    src2.interp s p (fun k s => src1.interp s p (fun a s => s.setAvx dst (BitVec.blocks Aes.encLast a k) p next))
+  | .vaesdec dst src1 src2 =>
+    src2.interp s p (fun k s => src1.interp s p (fun a s => s.setAvx dst (BitVec.blocks Aes.decRound a k) p next))
+  | .vaesdeclast dst src1 src2 =>
+    src2.interp s p (fun k s => src1.interp s p (fun a s => s.setAvx dst (BitVec.blocks Aes.decLast a k) p next))
+  | .vaesimc dst src =>
+    src.interp s p (fun a s => s.setAvx dst (BitVec.blocks1 Aes.invMixColumns a) p next)
+  | .vaeskeygenassist dst src imm =>
+    src.interp s p (fun a s =>
+      let rcon := (imm.interp! p).toBitVec.take 8
+      s.setAvx dst (BitVec.blocks1 (Aes.keygenAssist · rcon) a) p next)
+  | .vpclmulqdq dst src1 src2 imm =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.clmulQwords b ((imm.interp! p).toBitVec.take 8)) p next))
+  | .vgf2p8mulb dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (a.gf2p8mul b) p next))
+  | .vgf2p8affineqb dst src1 src2 imm =>
+    src2.interp s p (fun m s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.gf2p8affine m ((imm.interp! p).toBitVec.take 8) false) p next))
+  | .vgf2p8affineinvqb dst src1 src2 imm =>
+    src2.interp s p (fun m s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.gf2p8affine m ((imm.interp! p).toBitVec.take 8) true) p next))
+  | .vperm n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun idx s => s.setAvx dst (BitVec.permuteLanes n.bits idx b) p next))
+  | .vpermq dst src imm =>
+    src.interp s p (fun a s => s.setAvx dst (a.permuteQwords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .vpbroadcast n dst src =>
+    src.interpPart n.bits s p (fun v s => s.setAvx dst (BitVec.ofLanes w.bits n.bits fun _ => v.lane n.bits 0) p next)
+  | .vinserti128 dst src1 src2 imm =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      let half := ((imm.interp! p).toBitVec.take 8).toNat % 2
+      s.setAvx dst (BitVec.ofLanes _ 128 fun i => if i == half then b else a.lane 128 i) p next))
+  | .vextracti128 dst src imm =>
+    s.setAvx dst ((s.zmms.get src).lane 128 (((imm.interp! p).toBitVec.take 8).toNat % 2)) p next
+  | .vpblendd dst src1 src2 imm =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s =>
+      s.setAvx dst (a.blendDwords b ((imm.interp! p).toBitVec.take 8)) p next))
+  | .vpsllv n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (BitVec.shiftLanesBy n.bits 0 a b) p next))
+  | .vpsrlv n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (BitVec.shiftLanesBy n.bits 1 a b) p next))
+  | .vpsrav n dst src1 src2 =>
+    src2.interp s p (fun b s => src1.interp s p (fun a s => s.setAvx dst (BitVec.shiftLanesBy n.bits 2 a b) p next))
 
 @[kstep]
 def Instr.interp [Labels]

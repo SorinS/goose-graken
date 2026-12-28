@@ -1,6 +1,7 @@
 # Undefined flags: af, pf
 # Test: blsi, blsmsk and blsr (BMI1): the lowest set bit isolated, masked up to, or cleared, and
 # their flags (cf from whether the source is zero), at 32 and 64 bits, from registers and memory
+# Requires: bmi1
 
 movq $81985529216486656, %rbx
 blsiq %rbx, %rax

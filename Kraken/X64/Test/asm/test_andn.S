@@ -1,6 +1,7 @@
 # Undefined flags: af, pf
 # Test: andn (BMI1) complements its first source and ANDs the second, setting zf and sf and
 # clearing cf and of, at 32 and 64 bits, from registers and memory
+# Requires: bmi1
 
 movq $81985529216486895, %rbx
 movq $-81985529216486896, %rcx

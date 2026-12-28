@@ -1,5 +1,6 @@
 # Test: sha1rnds4 with each round function, sha1nexte, sha1msg1 and sha1msg2, from registers and
 # aligned memory
+# Requires: sha_ni
 
 # The stack should be dqword-aligned (so all m128 ops are OK)
 subq $0x40, %rsp

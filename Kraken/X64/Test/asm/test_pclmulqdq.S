@@ -1,5 +1,6 @@
 # Test: pclmulqdq multiplies the quadwords its immediate picks, carry-less, and keeps the bits above 128
 # The operands are those of Intel's white paper on carry-less multiplication (Gueron and Kounavis).
+# Requires: pclmulqdq
 
 # The stack should be dqword-aligned (so all m128 ops are OK)
 subq $0x40, %rsp

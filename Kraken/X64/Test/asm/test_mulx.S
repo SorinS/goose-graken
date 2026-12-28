@@ -1,5 +1,6 @@
 # Test: mulx (BMI2) multiplies rdx by its source without touching the flags, the low half to its
 # second operand and the high half to its third, at 32 and 64 bits
+# Requires: bmi2
 
 # The flags stay as the last addq leaves them.
 movq $-1, %rax

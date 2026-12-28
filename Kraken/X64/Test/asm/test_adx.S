@@ -1,5 +1,6 @@
 # Test: adcx and adox (ADX) add with carry through cf and of alone, leaving the other flags
 # as they are, at 32 and 64 bits, from registers and memory
+# Requires: adx
 
 # Set cf and of: 0x7fffffffffffffff + 0x8000000000000001 carries and does not overflow, so add more.
 movq $-1, %rax

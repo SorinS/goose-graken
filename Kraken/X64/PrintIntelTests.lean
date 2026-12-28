@@ -102,7 +102,21 @@ run_meta do
     ("movq %rax, %xmm5", "movq xmm5, rax"),
     ("movd (%rax), %xmm2", "movd xmm2, DWORD PTR [rax+0]"),
     ("movq %xmm8, (%rsp)", "movq QWORD PTR [rsp+0], xmm8"),
-    ("movq %xmm9, %xmm10", "movq xmm10, xmm9")
+    ("movq %xmm9, %xmm10", "movq xmm10, xmm9"),
+    ("vpsubb %xmm1, %xmm2, %xmm3", "vpsubb xmm3, xmm2, xmm1"),
+    ("vpmovzxbw (%rax), %ymm3", "vpmovzxbw ymm3, XMMWORD PTR [rax+0]"),
+    ("vpmovzxbq (%rax), %ymm3", "vpmovzxbq ymm3, DWORD PTR [rax+0]"),
+    ("vpbroadcastd (%rax), %ymm1", "vpbroadcastd ymm1, DWORD PTR [rax+0]"),
+    ("vpblendvb %xmm1, %xmm2, %xmm3, %xmm4", "vpblendvb xmm4, xmm3, xmm2, xmm1"),
+    ("vpinsrw $2, (%rsp), %xmm6, %xmm7", "vpinsrw xmm7, xmm6, WORD PTR [rsp+0], 2"),
+    ("vpextrq $1, %xmm4, %rdx", "vpextrq rdx, xmm4, 1"),
+    ("vextracti128 $1, %ymm1, (%rax)", "vextracti128 XMMWORD PTR [rax+0], ymm1, 1"),
+    ("vinserti128 $1, (%rax), %ymm2, %ymm3", "vinserti128 ymm3, ymm2, XMMWORD PTR [rax+0], 1"),
+    ("vpermd %ymm1, %ymm2, %ymm3", "vpermd ymm3, ymm2, ymm1"),
+    ("vpermq $L, %ymm1, %ymm2", "vpermq ymm2, ymm1, OFFSET L"),
+    ("vpclmulqdq $L, %ymm1, %ymm2, %ymm3", "vpclmulqdq ymm3, ymm2, ymm1, OFFSET L"),
+    ("vpsraw (%rax), %ymm6, %ymm7", "vpsraw ymm7, ymm6, XMMWORD PTR [rax+0]"),
+    ("vpsllvq %ymm1, %ymm2, %ymm3", "vpsllvq ymm3, ymm2, ymm1")
   ]
   for (att, expected) in cases do
     let got ← toIntel att

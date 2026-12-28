@@ -1,6 +1,7 @@
 # Undefined flags: af, pf
 # Test: bzhi (BMI2) zeroes the bits from the index in the low byte of its second source up,
 # with indexes past the width (cf set); zf and sf of the result, of cleared
+# Requires: bmi2
 
 movq $1311768467463790320, %rbx
 movq $8, %rcx

@@ -174,3 +174,32 @@ private def sha1Block (h : List (BitVec 32)) (ws : List (BitVec 32)) : List (Bit
 #guard (0x12345678#32).pext 0x0000_ffff#32 == 0x5678#32
 -- Extracting by a mask and depositing by it again keeps the bits under the mask.
 #guard ((0x12345678#32).pext 0xf0f0_0f0f#32).pdep 0xf0f0_0f0f#32 == 0x12345678#32 &&& 0xf0f0_0f0f#32
+
+/-! ## The VEX forms
+
+VAES and VPCLMULQDQ on ymm work on each 16-byte block alone; every VEX form clears the bits of its destination
+register above the operation width. -/
+
+/-- A state with `a` in ymm1 and `b` in ymm2, and all ones above ymm1 in zmm1. -/
+private def twoY (a b : BitVec 256) : MachineData :=
+  { zmms := ({} : RegZmms).set512 .mm1 ((BitVec.allOnes 512).replaceLow a) |>.set512 .mm2 (b.setWidth 512) }
+
+-- `vpclmulqdq $0x01, %ymm2, %ymm1, %ymm1`: the white paper's products in both blocks; zmm1 cleared above.
+#guard (runAvx (w := .W256) (.vpclmulqdq (.avx (.ymm .mm1)) (.avx (.ymm .mm1)) (.avx (.ymm .mm2)) (.int64 0x01))
+    (twoY (clA ++ clB) (clB ++ clA))).map (·.zmms.get512 .mm1) ==
+  some ((0x1a2bf6db3a30862fbabf262df4b7d5c9#128 ++ 0x1bd17c8d556ab5a17fa540ac2a281315#128).setWidth 512)
+-- `vaesenc %ymm2, %ymm1, %ymm1`: FIPS 197 appendix B, rounds 1 and 2 at once (round 1 in the low block).
+#guard (runAvx (w := .W256) (.vaesenc (.avx (.ymm .mm1)) (.avx (.ymm .mm1)) (.avx (.ymm .mm2)))
+    (twoY (blk "a49c7ff2689f352b6b5bea43026a5049" ++ blk "193de3bea0f4e22b9ac68d2ae9f84808")
+      (blk "f2c295f27a96b9435935807a7359f67f" ++ blk "a0fafe1788542cb123a339392a6c7605"))).map (·.zmms.get512 .mm1) ==
+  some ((blk "aa8f5f0361dde3ef82d24ad26832469a" ++ blk "a49c7ff2689f352b6b5bea43026a5049").setWidth 512)
+-- `vaeskeygenassist` and `vaesimc` (xmm only) clear zmm1 above 128 bits.
+#guard (runAvx (w := .W128) (.vaeskeygenassist (.avx (.xmm .mm1)) (.avx (.xmm .mm1)) (.int64 1)) (two key128 0)).map
+  (·.zmms.get512 .mm1) == some ((Aes.keygenAssist key128 1#8).setWidth 512)
+#guard (runAvx (w := .W128) (.vaesimc (.avx (.xmm .mm1)) (.avx (.xmm .mm1))) (two key128 0)).map
+  (·.zmms.get512 .mm1) == some ((Aes.invMixColumns key128).setWidth 512)
+-- `vgf2p8affineinvqb $0x63` with the matrix 0xf1e3c78f1f3e7cf8 in every quadword is the S-box, on all 32 bytes.
+#guard (runAvx (w := .W256) (.vgf2p8affineinvqb (.avx (.ymm .mm1)) (.avx (.ymm .mm1)) (.avx (.ymm .mm2)) (.int64 0x63))
+    (twoY (BitVec.ofLanes 256 8 fun i => BitVec.ofNat 8 (7 * i + 3))
+      (BitVec.ofLanes 256 64 fun _ => 0xf1e3c78f1f3e7cf8#64))).map (·.zmms.get512 .mm1) ==
+  some ((BitVec.ofLanes 256 8 fun i => Aes.sbox[(7 * i + 3) % 256]!).setWidth 512)

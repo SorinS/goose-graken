@@ -1265,6 +1265,70 @@ movq 8(%rsp), %xmm6
 movq %xmm7, %rbx
 movq %xmm8, (%rsp)
 movq %xmm9, %xmm10
+⸩,
+    ⸨prog|
+vpsubb %xmm1, %xmm2, %xmm3
+vpsubq (%rax), %ymm4, %ymm5
+vpmullw %ymm1, %ymm2, %ymm3
+vpmulld 32(%rsp), %xmm4, %xmm5
+vpmulhw %xmm6, %xmm7, %xmm8
+vpmuludq (%rax), %ymm9, %ymm10
+vpcmpeqb %ymm1, %ymm2, %ymm3
+vpcmpeqq (%rax), %xmm4, %xmm5
+vpcmpgtd %ymm6, %ymm7, %ymm8
+vpcmpgtq %xmm9, %xmm10, %xmm11
+vpminub %ymm1, %ymm2, %ymm3
+vpminsw (%rax), %xmm4, %xmm5
+vpmaxud %ymm6, %ymm7, %ymm8
+vpmaxsb %xmm9, %xmm10, %xmm11
+vpacksswb %ymm1, %ymm2, %ymm3
+vpackusdw (%rax), %xmm4, %xmm5
+vpsraw $3, %ymm1, %ymm2
+vpsrad %xmm3, %xmm4, %xmm5
+vpsraw (%rax), %ymm6, %ymm7
+vpslldq $4, %ymm1, %ymm2
+vpsrldq $12, %xmm3, %xmm4
+vpextrb $5, %xmm1, %eax
+vpextrw $3, %xmm2, (%rax)
+vpextrq $1, %xmm4, %rdx
+vpinsrb $9, %esi, %xmm5, %xmm6
+vpinsrq $0, (%rax), %xmm7, %xmm8
+vpmovzxbw %xmm1, %ymm2
+vpmovzxbq (%rax), %xmm3
+vpmovsxwd 8(%rsp), %ymm4
+vpmovsxdq %xmm5, %xmm6
+vptest %ymm1, %ymm2
+vptest (%rax), %xmm3
+vpblendvb %xmm1, %xmm2, %xmm3, %xmm4
+vpblendvb %ymm5, (%rax), %ymm6, %ymm7
+vpshufd $0x1b, %ymm1, %ymm2
+vpshufhw $0x1b, (%rax), %xmm3
+vpshuflw $0xe4, %ymm4, %ymm5
+vpalignr $8, %ymm1, %ymm2, %ymm3
+vpblendw $0xaa, (%rax), %xmm4, %xmm5
+vpblendd $0x0f, %ymm6, %ymm7, %ymm8
+vaesenc %ymm1, %ymm2, %ymm3
+vaesenclast (%rax), %xmm4, %xmm5
+vaesdec %xmm6, %xmm7, %xmm8
+vaesdeclast 32(%rsp), %ymm9, %ymm10
+vaesimc %xmm1, %xmm2
+vaeskeygenassist $1, (%rax), %xmm3
+vpclmulqdq $0x11, %ymm1, %ymm2, %ymm3
+vpclmulqdq $0, (%rax), %xmm4, %xmm5
+vgf2p8mulb %ymm1, %ymm2, %ymm3
+vgf2p8affineqb $0x63, (%rax), %xmm4, %xmm5
+vgf2p8affineinvqb $0, %ymm6, %ymm7, %ymm8
+vpermd %ymm1, %ymm2, %ymm3
+vpermq $0x1b, (%rax), %ymm4
+vpbroadcastb %xmm1, %ymm2
+vpbroadcastq (%rax), %xmm3
+vinserti128 $1, %xmm1, %ymm2, %ymm3
+vinserti128 $0, (%rax), %ymm4, %ymm5
+vextracti128 $1, %ymm1, %xmm2
+vextracti128 $0, %ymm3, (%rax)
+vpsllvd %ymm1, %ymm2, %ymm3
+vpsrlvq (%rax), %xmm4, %xmm5
+vpsravd %xmm6, %xmm7, %xmm8
 ⸩
   ].allM agreesWithCombinatorParser
 
@@ -1287,6 +1351,28 @@ movq %xmm9, %xmm10
 -- The GPR `movq` and the SSE2 one share their mnemonic.
 #guard ⸨instr| movq %rax, %rbx ⸩ = Instr.regular .W64 .W64 (.mov (.reg .rbx) (.regOrMem (.reg .rax)))
 #guard ⸨instr| movq %rax, %xmm3 ⸩ = Instr.avx .W64 .W128 (.movIn .W64 (.xmm .mm3) (.reg .rax))
+
+-- The VEX forms of one width: `vpermd`, `vpermq` and `vinserti128` take ymm registers, `vaesimc` and
+-- `vaeskeygenassist` xmm registers.
+/-- error: type error: w256 != w128 -/
+#guard_msgs in
+#check ⸨prog| vpermd %xmm1, %xmm2, %xmm3 ⸩
+
+/-- error: type error: w256 != w128 -/
+#guard_msgs in
+#check ⸨prog| vpermq $1, %xmm1, %xmm2 ⸩
+
+/-- error: type error: w128 != w256 -/
+#guard_msgs in
+#check ⸨prog| vaesimc %ymm1, %ymm2 ⸩
+
+/-- error: type error: w128 != w256 -/
+#guard_msgs in
+#check ⸨prog| vaeskeygenassist $1, %ymm1, %ymm2 ⸩
+
+/-- error: type error: w256 != w128 -/
+#guard_msgs in
+#check ⸨prog| vinserti128 $1, %xmm1, %xmm2, %xmm3 ⸩
 
 /-- error: crc32 with a memory source needs a suffix (b, w, l or q) for the source width -/
 #guard_msgs in

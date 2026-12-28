@@ -1,6 +1,7 @@
 # Test: the AES instructions on FIPS 197's values: rounds of the cipher and of the inverse cipher,
 # InvMixColumns and key generation, from registers and aligned memory; the legacy forms keep the
 # bits above 128.
+# Requires: aes
 
 # The stack should be dqword-aligned (so all m128 ops are OK)
 subq $0x80, %rsp

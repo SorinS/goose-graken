@@ -360,6 +360,60 @@ def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : Stri
   | .movIn n dst src => s!"{movName n} {dst}, {src.toStr addr_w}"
   | .movOut n dst src => s!"{movName n} {dst.toStr addr_w}, {src}"
   | .movq dst src => s!"movq {dst}, {src}"
+  | .vpsub n dst a b => s!"vpsub{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmull n dst a b => s!"vpmull{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmulhw dst a b => s!"vpmulhw {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmuludq dst a b => s!"vpmuludq {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpcmpeq n dst a b => s!"vpcmpeq{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpcmpgt n dst a b => s!"vpcmpgt{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpminu n dst a b => s!"vpminu{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmins n dst a b => s!"vpmins{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmaxu n dst a b => s!"vpmaxu{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpmaxs n dst a b => s!"vpmaxs{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpackss n dst a b => s!"vpackss{packSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpackus n dst a b => s!"vpackus{packSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpsra n dst src count =>
+    s!"vpsra{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}, {count.toStr addr_w}"
+  | .vpslldq dst src imm => s!"vpslldq {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpsrldq dst src imm => s!"vpsrldq {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpextr n dst src imm => s!"vpextr{laneSuffix n} {dst.toStr addr_w}, {src}, {imm.toImmStr}"
+  | .vpinsr n dst a src imm => s!"vpinsr{laneSuffix n} {dst}, {a}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpmovzx n m dst src =>
+    s!"vpmovzx{extendSuffix n m} {dst.toStr addr_w}, {src.toStrBits (w.bits / m.bits * n.bits) addr_w}"
+  | .vpmovsx n m dst src =>
+    s!"vpmovsx{extendSuffix n m} {dst.toStr addr_w}, {src.toStrBits (w.bits / m.bits * n.bits) addr_w}"
+  | .vptest a b => s!"vptest {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpblendvb dst a b m =>
+    s!"vpblendvb {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {m}"
+  | .vpshufd dst src imm => s!"vpshufd {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpshufhw dst src imm => s!"vpshufhw {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpshuflw dst src imm => s!"vpshuflw {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpalignr dst a b imm => s!"vpalignr {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vpblendw dst a b imm => s!"vpblendw {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vaesenc dst a b => s!"vaesenc {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vaesenclast dst a b => s!"vaesenclast {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vaesdec dst a b => s!"vaesdec {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vaesdeclast dst a b => s!"vaesdeclast {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vaesimc dst src => s!"vaesimc {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .vaeskeygenassist dst src imm =>
+    s!"vaeskeygenassist {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpclmulqdq dst a b imm =>
+    s!"vpclmulqdq {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vgf2p8mulb dst a b => s!"vgf2p8mulb {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vgf2p8affineqb dst a b imm =>
+    s!"vgf2p8affineqb {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vgf2p8affineinvqb dst a b imm =>
+    s!"vgf2p8affineinvqb {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vperm n dst a b => s!"vperm{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpermq dst src imm => s!"vpermq {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .vpbroadcast n dst src => s!"vpbroadcast{laneSuffix n} {dst.toStr addr_w}, {src.toStrBits n.bits addr_w}"
+  | .vinserti128 dst a b imm =>
+    s!"vinserti128 {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vextracti128 dst src imm => s!"vextracti128 {dst.toStr addr_w}, {src}, {imm.toImmStr}"
+  | .vpblendd dst a b imm => s!"vpblendd {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .vpsllv n dst a b => s!"vpsllv{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpsrlv n dst a b => s!"vpsrlv{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
+  | .vpsrav n dst a b => s!"vpsrav{laneSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
 instance {w} : ToString (Operation w) where toString op := op.toStr
 
 instance : ToString Instr where

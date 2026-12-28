@@ -1,5 +1,6 @@
 # Test: pdep and pext (BMI2) deposit and extract the bits at the set bits of a mask, at 32
 # and 64 bits, from registers and memory; the flags are unchanged
+# Requires: bmi2
 
 # The flags stay as the last addq leaves them.
 movq $-1, %rax

@@ -1203,5 +1203,329 @@ default rel
     movq rbx, xmm1
     movq qword [rdi+rsi*4+8], xmm1
     movq xmm2, xmm1
+    vpsubb xmm3, xmm2, xmm1
+    vpsubb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsubb ymm3, ymm2, ymm1
+    vpsubb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsubw xmm3, xmm2, xmm1
+    vpsubw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsubw ymm3, ymm2, ymm1
+    vpsubw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsubd xmm3, xmm2, xmm1
+    vpsubd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsubd ymm3, ymm2, ymm1
+    vpsubd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsubq xmm3, xmm2, xmm1
+    vpsubq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsubq ymm3, ymm2, ymm1
+    vpsubq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmullw xmm3, xmm2, xmm1
+    vpmullw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmullw ymm3, ymm2, ymm1
+    vpmullw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmulld xmm3, xmm2, xmm1
+    vpmulld xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmulld ymm3, ymm2, ymm1
+    vpmulld ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmulhw xmm3, xmm2, xmm1
+    vpmulhw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmulhw ymm3, ymm2, ymm1
+    vpmulhw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmuludq xmm3, xmm2, xmm1
+    vpmuludq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmuludq ymm3, ymm2, ymm1
+    vpmuludq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpshufb xmm3, xmm2, xmm1
+    vpshufb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpshufb ymm3, ymm2, ymm1
+    vpshufb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpeqb xmm3, xmm2, xmm1
+    vpcmpeqb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpeqb ymm3, ymm2, ymm1
+    vpcmpeqb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpgtb xmm3, xmm2, xmm1
+    vpcmpgtb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpgtb ymm3, ymm2, ymm1
+    vpcmpgtb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpeqw xmm3, xmm2, xmm1
+    vpcmpeqw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpeqw ymm3, ymm2, ymm1
+    vpcmpeqw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpgtw xmm3, xmm2, xmm1
+    vpcmpgtw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpgtw ymm3, ymm2, ymm1
+    vpcmpgtw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpeqd xmm3, xmm2, xmm1
+    vpcmpeqd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpeqd ymm3, ymm2, ymm1
+    vpcmpeqd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpgtd xmm3, xmm2, xmm1
+    vpcmpgtd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpgtd ymm3, ymm2, ymm1
+    vpcmpgtd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpeqq xmm3, xmm2, xmm1
+    vpcmpeqq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpeqq ymm3, ymm2, ymm1
+    vpcmpeqq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpcmpgtq xmm3, xmm2, xmm1
+    vpcmpgtq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpcmpgtq ymm3, ymm2, ymm1
+    vpcmpgtq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminub xmm3, xmm2, xmm1
+    vpminub xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminub ymm3, ymm2, ymm1
+    vpminub ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminuw xmm3, xmm2, xmm1
+    vpminuw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminuw ymm3, ymm2, ymm1
+    vpminuw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminud xmm3, xmm2, xmm1
+    vpminud xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminud ymm3, ymm2, ymm1
+    vpminud ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminsb xmm3, xmm2, xmm1
+    vpminsb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminsb ymm3, ymm2, ymm1
+    vpminsb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminsw xmm3, xmm2, xmm1
+    vpminsw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminsw ymm3, ymm2, ymm1
+    vpminsw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpminsd xmm3, xmm2, xmm1
+    vpminsd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpminsd ymm3, ymm2, ymm1
+    vpminsd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxub xmm3, xmm2, xmm1
+    vpmaxub xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxub ymm3, ymm2, ymm1
+    vpmaxub ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxuw xmm3, xmm2, xmm1
+    vpmaxuw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxuw ymm3, ymm2, ymm1
+    vpmaxuw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxud xmm3, xmm2, xmm1
+    vpmaxud xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxud ymm3, ymm2, ymm1
+    vpmaxud ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxsb xmm3, xmm2, xmm1
+    vpmaxsb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxsb ymm3, ymm2, ymm1
+    vpmaxsb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxsw xmm3, xmm2, xmm1
+    vpmaxsw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxsw ymm3, ymm2, ymm1
+    vpmaxsw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpmaxsd xmm3, xmm2, xmm1
+    vpmaxsd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpmaxsd ymm3, ymm2, ymm1
+    vpmaxsd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpacksswb xmm3, xmm2, xmm1
+    vpacksswb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpacksswb ymm3, ymm2, ymm1
+    vpacksswb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpackssdw xmm3, xmm2, xmm1
+    vpackssdw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpackssdw ymm3, ymm2, ymm1
+    vpackssdw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpackuswb xmm3, xmm2, xmm1
+    vpackuswb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpackuswb ymm3, ymm2, ymm1
+    vpackuswb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpackusdw xmm3, xmm2, xmm1
+    vpackusdw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpackusdw ymm3, ymm2, ymm1
+    vpackusdw ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpalignr xmm4, xmm3, xmm2, 1
+    vpalignr xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vpalignr ymm4, ymm3, ymm2, 1
+    vpalignr ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    vpblendw xmm4, xmm3, xmm2, 1
+    vpblendw xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vpblendw ymm4, ymm3, ymm2, 1
+    vpblendw ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    vpblendd xmm4, xmm3, xmm2, 1
+    vpblendd xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vpblendd ymm4, ymm3, ymm2, 1
+    vpblendd ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    vpshufd xmm3, xmm2, 1
+    vpshufd xmm3, oword [rdi+rsi*4+8], 1
+    vpshufd ymm3, ymm2, 1
+    vpshufd ymm3, yword [rdi+rsi*4+8], 1
+    vpshufhw xmm3, xmm2, 1
+    vpshufhw xmm3, oword [rdi+rsi*4+8], 1
+    vpshufhw ymm3, ymm2, 1
+    vpshufhw ymm3, yword [rdi+rsi*4+8], 1
+    vpshuflw xmm3, xmm2, 1
+    vpshuflw xmm3, oword [rdi+rsi*4+8], 1
+    vpshuflw ymm3, ymm2, 1
+    vpshuflw ymm3, yword [rdi+rsi*4+8], 1
+    vpblendvb xmm4, xmm3, xmm2, xmm1
+    vpblendvb xmm4, xmm3, oword [rdi+rsi*4+8], xmm1
+    vpblendvb ymm4, ymm3, ymm2, ymm1
+    vpblendvb ymm4, ymm3, yword [rdi+rsi*4+8], ymm1
+    vpsraw xmm3, xmm2, 1
+    vpsraw xmm3, xmm2, xmm1
+    vpsraw xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsraw ymm3, ymm2, 1
+    vpsraw ymm3, ymm2, xmm1
+    vpsraw ymm3, ymm2, oword [rdi+rsi*4+8]
+    vpsrad xmm3, xmm2, 1
+    vpsrad xmm3, xmm2, xmm1
+    vpsrad xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsrad ymm3, ymm2, 1
+    vpsrad ymm3, ymm2, xmm1
+    vpsrad ymm3, ymm2, oword [rdi+rsi*4+8]
+    vpslldq xmm3, xmm2, 1
+    vpslldq ymm3, ymm2, 1
+    vpsrldq xmm3, xmm2, 1
+    vpsrldq ymm3, ymm2, 1
+    vpsllvd xmm3, xmm2, xmm1
+    vpsllvd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsllvd ymm3, ymm2, ymm1
+    vpsllvd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsrlvd xmm3, xmm2, xmm1
+    vpsrlvd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsrlvd ymm3, ymm2, ymm1
+    vpsrlvd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsllvq xmm3, xmm2, xmm1
+    vpsllvq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsllvq ymm3, ymm2, ymm1
+    vpsllvq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsrlvq xmm3, xmm2, xmm1
+    vpsrlvq xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsrlvq ymm3, ymm2, ymm1
+    vpsrlvq ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpsravd xmm3, xmm2, xmm1
+    vpsravd xmm3, xmm2, oword [rdi+rsi*4+8]
+    vpsravd ymm3, ymm2, ymm1
+    vpsravd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpextrb edx, xmm2, 1
+    vpextrb byte [rdi+rsi*4+8], xmm2, 1
+    vpinsrb xmm4, xmm3, ebx, 1
+    vpinsrb xmm4, xmm3, byte [rdi+rsi*4+8], 1
+    vpextrw edx, xmm2, 1
+    vpextrw word [rdi+rsi*4+8], xmm2, 1
+    vpinsrw xmm4, xmm3, ebx, 1
+    vpinsrw xmm4, xmm3, word [rdi+rsi*4+8], 1
+    vpextrd edx, xmm2, 1
+    vpextrd dword [rdi+rsi*4+8], xmm2, 1
+    vpinsrd xmm4, xmm3, ebx, 1
+    vpinsrd xmm4, xmm3, dword [rdi+rsi*4+8], 1
+    vpextrq rdx, xmm2, 1
+    vpextrq qword [rdi+rsi*4+8], xmm2, 1
+    vpinsrq xmm4, xmm3, rbx, 1
+    vpinsrq xmm4, xmm3, qword [rdi+rsi*4+8], 1
+    vpmovzxbw xmm2, xmm1
+    vpmovzxbw xmm2, qword [rdi+rsi*4+8]
+    vpmovzxbw ymm2, xmm1
+    vpmovzxbw ymm2, oword [rdi+rsi*4+8]
+    vpmovzxbd xmm2, xmm1
+    vpmovzxbd xmm2, dword [rdi+rsi*4+8]
+    vpmovzxbd ymm2, xmm1
+    vpmovzxbd ymm2, qword [rdi+rsi*4+8]
+    vpmovzxbq xmm2, xmm1
+    vpmovzxbq xmm2, word [rdi+rsi*4+8]
+    vpmovzxbq ymm2, xmm1
+    vpmovzxbq ymm2, dword [rdi+rsi*4+8]
+    vpmovzxwd xmm2, xmm1
+    vpmovzxwd xmm2, qword [rdi+rsi*4+8]
+    vpmovzxwd ymm2, xmm1
+    vpmovzxwd ymm2, oword [rdi+rsi*4+8]
+    vpmovzxwq xmm2, xmm1
+    vpmovzxwq xmm2, dword [rdi+rsi*4+8]
+    vpmovzxwq ymm2, xmm1
+    vpmovzxwq ymm2, qword [rdi+rsi*4+8]
+    vpmovzxdq xmm2, xmm1
+    vpmovzxdq xmm2, qword [rdi+rsi*4+8]
+    vpmovzxdq ymm2, xmm1
+    vpmovzxdq ymm2, oword [rdi+rsi*4+8]
+    vpmovsxbw xmm2, xmm1
+    vpmovsxbw xmm2, qword [rdi+rsi*4+8]
+    vpmovsxbw ymm2, xmm1
+    vpmovsxbw ymm2, oword [rdi+rsi*4+8]
+    vpmovsxbd xmm2, xmm1
+    vpmovsxbd xmm2, dword [rdi+rsi*4+8]
+    vpmovsxbd ymm2, xmm1
+    vpmovsxbd ymm2, qword [rdi+rsi*4+8]
+    vpmovsxbq xmm2, xmm1
+    vpmovsxbq xmm2, word [rdi+rsi*4+8]
+    vpmovsxbq ymm2, xmm1
+    vpmovsxbq ymm2, dword [rdi+rsi*4+8]
+    vpmovsxwd xmm2, xmm1
+    vpmovsxwd xmm2, qword [rdi+rsi*4+8]
+    vpmovsxwd ymm2, xmm1
+    vpmovsxwd ymm2, oword [rdi+rsi*4+8]
+    vpmovsxwq xmm2, xmm1
+    vpmovsxwq xmm2, dword [rdi+rsi*4+8]
+    vpmovsxwq ymm2, xmm1
+    vpmovsxwq ymm2, qword [rdi+rsi*4+8]
+    vpmovsxdq xmm2, xmm1
+    vpmovsxdq xmm2, qword [rdi+rsi*4+8]
+    vpmovsxdq ymm2, xmm1
+    vpmovsxdq ymm2, oword [rdi+rsi*4+8]
+    vpbroadcastb xmm2, xmm1
+    vpbroadcastb xmm2, byte [rdi+rsi*4+8]
+    vpbroadcastb ymm2, xmm1
+    vpbroadcastb ymm2, byte [rdi+rsi*4+8]
+    vpbroadcastw xmm2, xmm1
+    vpbroadcastw xmm2, word [rdi+rsi*4+8]
+    vpbroadcastw ymm2, xmm1
+    vpbroadcastw ymm2, word [rdi+rsi*4+8]
+    vpbroadcastd xmm2, xmm1
+    vpbroadcastd xmm2, dword [rdi+rsi*4+8]
+    vpbroadcastd ymm2, xmm1
+    vpbroadcastd ymm2, dword [rdi+rsi*4+8]
+    vpbroadcastq xmm2, xmm1
+    vpbroadcastq xmm2, qword [rdi+rsi*4+8]
+    vpbroadcastq ymm2, xmm1
+    vpbroadcastq ymm2, qword [rdi+rsi*4+8]
+    vptest xmm2, xmm1
+    vptest xmm2, oword [rdi+rsi*4+8]
+    vptest ymm2, ymm1
+    vptest ymm2, yword [rdi+rsi*4+8]
+    vpermd ymm3, ymm2, ymm1
+    vpermd ymm3, ymm2, yword [rdi+rsi*4+8]
+    vpermq ymm3, ymm2, 1
+    vpermq ymm3, yword [rdi+rsi*4+8], 1
+    vinserti128 ymm4, ymm3, xmm2, 1
+    vinserti128 ymm4, ymm3, oword [rdi+rsi*4+8], 1
+    vextracti128 xmm3, ymm2, 1
+    vextracti128 oword [rdi+rsi*4+8], ymm2, 1
+    vaesenc xmm3, xmm2, xmm1
+    vaesenc xmm3, xmm2, oword [rdi+rsi*4+8]
+    vaesenc ymm3, ymm2, ymm1
+    vaesenc ymm3, ymm2, yword [rdi+rsi*4+8]
+    vaesenclast xmm3, xmm2, xmm1
+    vaesenclast xmm3, xmm2, oword [rdi+rsi*4+8]
+    vaesenclast ymm3, ymm2, ymm1
+    vaesenclast ymm3, ymm2, yword [rdi+rsi*4+8]
+    vaesdec xmm3, xmm2, xmm1
+    vaesdec xmm3, xmm2, oword [rdi+rsi*4+8]
+    vaesdec ymm3, ymm2, ymm1
+    vaesdec ymm3, ymm2, yword [rdi+rsi*4+8]
+    vaesdeclast xmm3, xmm2, xmm1
+    vaesdeclast xmm3, xmm2, oword [rdi+rsi*4+8]
+    vaesdeclast ymm3, ymm2, ymm1
+    vaesdeclast ymm3, ymm2, yword [rdi+rsi*4+8]
+    vaesimc xmm2, xmm1
+    vaesimc xmm2, oword [rdi+rsi*4+8]
+    vaeskeygenassist xmm3, xmm2, 1
+    vaeskeygenassist xmm3, oword [rdi+rsi*4+8], 1
+    vpclmulqdq xmm4, xmm3, xmm2, 1
+    vpclmulqdq xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vpclmulqdq ymm4, ymm3, ymm2, 1
+    vpclmulqdq ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    vgf2p8mulb xmm3, xmm2, xmm1
+    vgf2p8mulb xmm3, xmm2, oword [rdi+rsi*4+8]
+    vgf2p8mulb ymm3, ymm2, ymm1
+    vgf2p8mulb ymm3, ymm2, yword [rdi+rsi*4+8]
+    vgf2p8affineqb xmm4, xmm3, xmm2, 1
+    vgf2p8affineqb xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vgf2p8affineqb ymm4, ymm3, ymm2, 1
+    vgf2p8affineqb ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    vgf2p8affineinvqb xmm4, xmm3, xmm2, 1
+    vgf2p8affineinvqb xmm4, xmm3, oword [rdi+rsi*4+8], 1
+    vgf2p8affineinvqb ymm4, ymm3, ymm2, 1
+    vgf2p8affineinvqb ymm4, ymm3, yword [rdi+rsi*4+8], 1
     jrcxz L
 L:

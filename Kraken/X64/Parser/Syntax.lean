@@ -253,6 +253,9 @@ declare_affixes avx_wdq extends avx_dq
 declare_affixes avx_bwdq extends avx_wdq
   | /-- 8-bit byte elements. -/                                           "b"
 
+declare_affixes avx_d
+  | /-- 32-bit doubleword elements. -/                                    "d"
+
 declare_affixes avx_wd
   | /-- 16-bit word elements. -/                                          "w"
   | /-- 32-bit doubleword elements. -/                                    "d"
@@ -462,6 +465,10 @@ syntax &"pmulhw" : x64_avx_op
 syntax &"pmuludq" : x64_avx_op
 /-- Logical compare, setting zf and cf (SSE4.1). -/
 syntax &"ptest" : x64_avx_op
+/-- Logical compare, setting zf and cf (AVX). -/
+syntax &"vptest" : x64_avx_op
+/-- AES `InvMixColumns` (AVX + AES). -/
+syntax &"vaesimc" : x64_avx_op
 
 /-- SSE/AVX vector instruction mnemonics taking an 8-bit immediate (`$imm, src, dst`). -/
 declare_syntax_cat x64_avx_imm_op (behavior := both)
@@ -485,6 +492,20 @@ syntax &"gf2p8affineinvqb" : x64_avx_imm_op
 syntax &"pshufhw" : x64_avx_imm_op
 /-- Shuffle the low words of each 16-byte block (SSE2). -/
 syntax &"pshuflw" : x64_avx_imm_op
+/-- Shuffle packed doublewords within each 16-byte block (AVX, AVX2). -/
+syntax &"vpshufd" : x64_avx_imm_op
+/-- Shuffle the high words of each 16-byte block (AVX, AVX2). -/
+syntax &"vpshufhw" : x64_avx_imm_op
+/-- Shuffle the low words of each 16-byte block (AVX, AVX2). -/
+syntax &"vpshuflw" : x64_avx_imm_op
+/-- AES round key generation assist (AVX + AES). -/
+syntax &"vaeskeygenassist" : x64_avx_imm_op
+/-- Permute quadwords across the whole vector, by the immediate (AVX2). -/
+syntax &"vpermq" : x64_avx_imm_op
+/-- Shift each 16-byte block left by bytes (AVX, AVX2). -/
+syntax &"vpslldq" : x64_avx_imm_op
+/-- Shift each 16-byte block right by bytes (AVX, AVX2). -/
+syntax &"vpsrldq" : x64_avx_imm_op
 
 /-- Lane-suffixed SSE 2-operand vector instruction mnemonics (`src, dst`). -/
 declare_syntax_cat x64_avx_lane_op (behavior := both)
@@ -525,6 +546,32 @@ syntax_affixed (suffixes := avx_bwdq) "vpermi2" : x64_avx3_lane_op
 syntax_affixed (suffixes := avx_unpack) "vpunpckl" : x64_avx3_lane_op
 /-- Unpack and interleave the high-order elements of the two sources, within each 16-byte block. -/
 syntax_affixed (suffixes := avx_unpack) "vpunpckh" : x64_avx3_lane_op
+/-- Subtract packed integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwdq) "vpsub" : x64_avx3_lane_op
+/-- Multiply packed integers, keeping the low halves (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_wd) "vpmull" : x64_avx3_lane_op
+/-- Compare packed integers for equality (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwdq) "vpcmpeq" : x64_avx3_lane_op
+/-- Compare packed signed integers for greater than (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwdq) "vpcmpgt" : x64_avx3_lane_op
+/-- Minimum of packed unsigned integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwd) "vpminu" : x64_avx3_lane_op
+/-- Minimum of packed signed integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwd) "vpmins" : x64_avx3_lane_op
+/-- Maximum of packed unsigned integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwd) "vpmaxu" : x64_avx3_lane_op
+/-- Maximum of packed signed integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_bwd) "vpmaxs" : x64_avx3_lane_op
+/-- Pack with signed saturation (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_pack) "vpackss" : x64_avx3_lane_op
+/-- Pack with unsigned saturation (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_pack) "vpackus" : x64_avx3_lane_op
+/-- Shift each lane left by the same lane of the second source (AVX2). -/
+syntax_affixed (suffixes := avx_dq) "vpsllv" : x64_avx3_lane_op
+/-- Shift each lane right, logical, by the same lane of the second source (AVX2). -/
+syntax_affixed (suffixes := avx_dq) "vpsrlv" : x64_avx3_lane_op
+/-- Shift each lane right, arithmetic, by the same lane of the second source (AVX2). -/
+syntax_affixed (suffixes := avx_d) "vpsrav" : x64_avx3_lane_op
 
 /-- Lane-suffixed AVX vector instruction mnemonics taking an 8-bit immediate (`$imm, src, dst`). -/
 declare_syntax_cat x64_avx_lane_imm_op (behavior := both)
@@ -551,6 +598,18 @@ syntax &"psrldq" : x64_sse_dq_shift_op
 declare_syntax_cat x64_pextr_op (behavior := both)
 /-- Extract a lane to a general-purpose register or memory (SSE2, SSE4.1). -/
 syntax_affixed (suffixes := avx_bwdq) "pextr" : x64_pextr_op
+/-- Extract a lane to a general-purpose register or memory (AVX). -/
+syntax_affixed (suffixes := avx_bwdq) "vpextr" : x64_pextr_op
+
+/-- VEX lane insertion mnemonics (`$imm, src2, src1, dst`). -/
+declare_syntax_cat x64_vpinsr_op (behavior := both)
+/-- Insert a lane from a general-purpose register or memory into the first source (AVX). -/
+syntax_affixed (suffixes := avx_bwdq) "vpinsr" : x64_vpinsr_op
+
+/-- Broadcast mnemonics (`src, dst`). -/
+declare_syntax_cat x64_bcast_op (behavior := both)
+/-- Broadcast the low lane of an xmm register or of memory to every lane (AVX2). -/
+syntax_affixed (suffixes := avx_bwdq) "vpbroadcast" : x64_bcast_op
 
 /-- Lane insertion mnemonics (`$imm, src, dst`). -/
 declare_syntax_cat x64_pinsr_op (behavior := both)
@@ -563,6 +622,10 @@ declare_syntax_cat x64_pmov_op (behavior := both)
 syntax_affixed (suffixes := avx_extend) "pmovzx" : x64_pmov_op
 /-- Sign-extend packed integers (SSE4.1). -/
 syntax_affixed (suffixes := avx_extend) "pmovsx" : x64_pmov_op
+/-- Zero-extend packed integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_extend) "vpmovzx" : x64_pmov_op
+/-- Sign-extend packed integers (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_extend) "vpmovsx" : x64_pmov_op
 
 /-- SSE2 32/64-bit transfer mnemonics (`movd`, `movq`). -/
 declare_syntax_cat x64_mov_gp_op (behavior := both)
@@ -577,6 +640,8 @@ declare_syntax_cat x64_avx_shift_op (behavior := both)
 syntax_affixed (suffixes := avx_wdq) "vpsll" : x64_avx_shift_op
 /-- Shift packed data right logical. -/
 syntax_affixed (suffixes := avx_wdq) "vpsrl" : x64_avx_shift_op
+/-- Shift packed data right arithmetic (AVX, AVX2). -/
+syntax_affixed (suffixes := avx_wd) "vpsra" : x64_avx_shift_op
 
 /-- AVX 3-operand vector instruction mnemonics (`src2, src1, dst`). -/
 declare_syntax_cat x64_avx3_op (behavior := both)
@@ -590,6 +655,22 @@ syntax &"vpandn" : x64_avx3_op
 syntax &"vpor" : x64_avx3_op
 /-- Bitwise XOR. -/
 syntax &"vpxor" : x64_avx3_op
+/-- Multiply packed signed words, keeping the high halves (AVX, AVX2). -/
+syntax &"vpmulhw" : x64_avx3_op
+/-- Multiply the low unsigned doublewords of each quadword (AVX, AVX2). -/
+syntax &"vpmuludq" : x64_avx3_op
+/-- One round of AES encryption on each 16-byte block (AVX + AES on xmm, VAES on ymm). -/
+syntax &"vaesenc" : x64_avx3_op
+/-- The last round of AES encryption on each 16-byte block. -/
+syntax &"vaesenclast" : x64_avx3_op
+/-- One round of AES decryption on each 16-byte block. -/
+syntax &"vaesdec" : x64_avx3_op
+/-- The last round of AES decryption on each 16-byte block. -/
+syntax &"vaesdeclast" : x64_avx3_op
+/-- Multiply bytes in GF(2^8) (GFNI, VEX). -/
+syntax &"vgf2p8mulb" : x64_avx3_op
+/-- Permute doublewords across the whole vector, by indices in the first source (AVX2). -/
+syntax &"vpermd" : x64_avx3_op
 
 /-- AVX 3-operand vector instruction mnemonics taking an 8-bit immediate (`$imm, src2, src1, dst`). -/
 declare_syntax_cat x64_avx3_imm_op (behavior := both)
@@ -601,6 +682,20 @@ syntax &"vshufps" : x64_avx3_imm_op
 syntax &"vinserti64x4" : x64_avx3_imm_op
 /-- Permute the 128-bit halves of two 256-bit sources. -/
 syntax &"vperm2i128" : x64_avx3_imm_op
+/-- Packed align right (AVX, AVX2). -/
+syntax &"vpalignr" : x64_avx3_imm_op
+/-- Blend packed words (AVX, AVX2). -/
+syntax &"vpblendw" : x64_avx3_imm_op
+/-- Carry-less multiplication (AVX + PCLMULQDQ on xmm, VPCLMULQDQ on ymm). -/
+syntax &"vpclmulqdq" : x64_avx3_imm_op
+/-- Affine transformation of bytes in GF(2^8) (GFNI, VEX). -/
+syntax &"vgf2p8affineqb" : x64_avx3_imm_op
+/-- Affine transformation of the inverses of bytes in GF(2^8) (GFNI, VEX). -/
+syntax &"vgf2p8affineinvqb" : x64_avx3_imm_op
+/-- Blend packed doublewords (AVX2). -/
+syntax &"vpblendd" : x64_avx3_imm_op
+/-- Insert 128 bits into one half of a 256-bit source (AVX2). -/
+syntax &"vinserti128" : x64_avx3_imm_op
 
 /-- VEX 32/64-bit transfer mnemonics (`vmovd`, `vmovq`). -/
 declare_syntax_cat x64_vmov_gp_op (behavior := both)
@@ -756,6 +851,10 @@ syntax withPosition(x64_sse_dq_shift_op ppSpace lineEq x64_imm ", " lineEq x64_a
 syntax withPosition(x64_pextr_op ppSpace lineEq x64_imm ", " lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
 syntax withPosition(x64_pinsr_op ppSpace lineEq x64_imm ", " lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
 syntax withPosition(x64_pmov_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(x64_vpinsr_op ppSpace lineEq x64_imm ", " lineEq x64_operand ", " lineEq x64_avx_reg ", " lineEq x64_avx_reg) : x64_instr
+syntax withPosition(x64_bcast_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(&"vpblendvb" ppSpace lineEq x64_avx_reg ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(&"vextracti128" ppSpace lineEq x64_imm ", " lineEq x64_avx_reg ", " lineEq x64_avx_operand) : x64_instr
 syntax withPosition(&"pblendvb" ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
 syntax withPosition(&"pblendvb" ppSpace lineEq x64_avx_reg ", "  x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
 -- Below the general-purpose `movq` (`x64_bin_op`): `movq $sym, %rax` also reads with `$sym` as an antiquotation

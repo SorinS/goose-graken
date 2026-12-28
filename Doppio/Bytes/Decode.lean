@@ -1,6 +1,7 @@
 -- Changed by Graken (Apache License 2.0, section 4(b); see NOTICE): the mandatory prefixes 66, F2 and F3, the
 -- opcode maps 0F 38 and 0F 3A, VEX, and the rows of the SSE2 to SSE4.2 integer instructions, AES, PCLMULQDQ,
--- SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, after Doppio's rows.
+-- SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, and of the AVX and AVX2 forms of the vector ones
+-- (with VAES and VPCLMULQDQ), after Doppio's rows.
 module
 
 public import Kraken.X64.Syntax
@@ -670,9 +671,301 @@ def vexBmi (x : Vex) (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   | 3, 3, 0xF0 => if x.v = 0 then (imm 1 .W8 rest).bind fun (i, rest) => ok (.rorx gr rm i) rest else none
   | _, _, _ => none
 
+/-- The vector width VEX.L picks: 256 bits when set. -/
+def Vex.width (x : Vex) : AvxWidth := if x.l then .W256 else .W128
+
+/-- A VEX instruction `op reg, vvvv, r/m` (`dst := f src1 src2`) at the width VEX.L picks, if `ok`. -/
+def vex3 (x : Vex) (ok : Bool)
+    (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → AvxRegOrMem w → AvxOperation w) (p : Prefixes)
+    (bs : List Nat) : Out :=
+  if ok then (modrm p bs).bind fun (r, m, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (.avx (avxReg x.width x.v)) (xrm x.width m)) rest
+  else none
+
+/-- A VEX instruction `op reg, vvvv, r/m, imm8`, if `ok`. -/
+def vex3i (x : Vex) (ok : Bool)
+    (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → AvxRegOrMem w → ConstExpr → AvxOperation w)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (.avx (avxReg x.width x.v)) (xrm x.width m) i) rest
+  else none
+
+/-- A VEX instruction `op reg, r/m` that does not use VEX.vvvv (which must be `1111b`), if `ok`. -/
+def vex2 (x : Vex) (ok : Bool) (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → AvxOperation w)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (xrm x.width m)) rest
+  else none
+
+/-- A VEX instruction `op reg, r/m, imm8` that does not use VEX.vvvv, if `ok`. -/
+def vex2i (x : Vex) (ok : Bool) (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → ConstExpr → AvxOperation w)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok && x.v == 0 then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (xrm x.width m) i) rest
+  else none
+
+/-- The store form `op r/m, reg` of a VEX move (VEX.vvvv unused), if `ok`. -/
+def vexStore (x : Vex) (ok : Bool) (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → AvxOperation w)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+    okA (mk x.width (xrm x.width m) (.avx (avxReg x.width r))) rest
+  else none
+
+/-- A VEX instruction `op reg, r/m` whose r/m operand is an xmm register or memory at any width (`vpmovzx*`,
+`vpmovsx*`, `vpbroadcast*`; VEX.vvvv unused), if `ok`. -/
+def vexX (x : Vex) (ok : Bool) (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem .W128 → AvxOperation w)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (xrm .W128 m)) rest
+  else none
+
+/-- A VEX shift `op reg, vvvv, xmm/m128` by the low quadword of its last operand, if `ok`. -/
+def vexShiftX (x : Vex) (ok : Bool)
+    (mk : (w : AvxWidth) → AvxDst w → AvxRegOrMem w → AvxShiftCount → AvxOperation w) (p : Prefixes)
+    (bs : List Nat) : Out :=
+  if ok then (modrm p bs).bind fun (r, m, rest) =>
+    okA (mk x.width (.avx (avxReg x.width r)) (.avx (avxReg x.width x.v)) (.regOrMem (xrm .W128 m))) rest
+  else none
+
+/-- The VEX shifts by an immediate of the groups `VEX.66.0F 71`, `72`, `73`: the register field picks the
+shift, VEX.vvvv is the destination and the r/m operand (a register) the source. -/
+def vexShiftGroup (x : Vex) (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  (modrm p bs).bind fun (k, m, rest) =>
+  match m with
+  | .mem _ => none
+  | .reg s => (imm8 rest).bind fun (i, rest) =>
+    let w := x.width
+    let d : AvxDst w := .avx (avxReg w x.v)
+    let src : AvxRegOrMem w := .avx (avxReg w s)
+    match k % 8, n with
+    | 2, n => okA (.vpsrl n d src (.imm8 i)) rest
+    | 4, .W16 => okA (.vpsra .W16 d src (.imm8 i)) rest
+    | 4, .W32 => okA (.vpsra .W32 d src (.imm8 i)) rest
+    | 6, n => okA (.vpsll n d src (.imm8 i)) rest
+    | 3, .W64 => okA (.vpsrldq d src i) rest
+    | 7, .W64 => okA (.vpslldq d src i) rest
+    | _, _ => none
+
+/-- `vpextr*` (VEX.128, VEX.vvvv unused): lane `i` of `n` bits of the register field's xmm register to a
+32-bit register (64 bits for `q`) or to memory. -/
+def vexPextr (x : Vex) (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  if x.l || x.v != 0 then none else
+  (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    let s := avxReg .W128 r
+    match m, n with
+    | .reg g, .W64 => okA (.vpextr .W64 (.reg (reg p .W64 g)) s i) rest
+    | .reg g, n => okA (.vpextr n (w' := .W32) (.reg (reg p .W32 g)) s i) rest
+    | .mem a, n => okA (.vpextr n (w' := n) (.mem a) s i) rest
+
+/-- `vpinsr*` (VEX.128): the register field's xmm register is VEX.vvvv's with lane `i` of `n` bits from a
+32-bit register (64 bits for `q`) or from memory. -/
+def vexPinsr (x : Vex) (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  if x.l then none else
+  (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    let d := avxReg .W128 r
+    let a := avxReg .W128 x.v
+    match m, n with
+    | .reg g, .W64 => okA (.vpinsr .W64 d a (.reg (reg p .W64 g)) i) rest
+    | .reg g, n => okA (.vpinsr n (w' := .W32) d a (.reg (reg p .W32 g)) i) rest
+    | .mem a', n => okA (.vpinsr n (w' := n) d a (.mem a') i) rest
+
+/-- **The AVX and AVX2 rows of VEX** (Graken): the integer operations, the moves, AES, PCLMULQDQ and GFNI,
+and AVX2's permutes, broadcasts, blends and variable shifts. VEX.W is checked where the SDM gives it (`W0`,
+`W1`) and ignored where it says `WIG`; VEX.L where an instruction has one width. -/
+def vexAvx (x : Vex) (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  let w0 := !p.w
+  let l0 := !x.l
+  match x.map, x.pp, op with
+  -- VEX.0F 10/11  vmovups load/store        VEX.0F 28/29  vmovaps load/store        VEX.0F C6 ib  vshufps
+  | 1, 0, 0x10 => vex2 x true (fun _ => .vmovups) p bs
+  | 1, 0, 0x11 => vexStore x true (fun _ => .vmovups) p bs
+  | 1, 0, 0x28 => vex2 x true (fun _ => .vmovaps) p bs
+  | 1, 0, 0x29 => vexStore x true (fun _ => .vmovaps) p bs
+  | 1, 0, 0xC6 => vex3i x true (fun _ => .vshufps) p bs
+  -- VEX.128.0F 77  vzeroupper
+  | 1, 0, 0x77 => if l0 && x.v == 0 then okA (w := .W128) .vzeroupper bs else none
+  -- VEX.66.0F 60..6D  vpunpckl, vpackss, vpcmpgt, vpackus, vpunpckh
+  | 1, 1, 0x60 => vex3 x true (fun _ => .vpunpckl .W8) p bs
+  | 1, 1, 0x61 => vex3 x true (fun _ => .vpunpckl .W16) p bs
+  | 1, 1, 0x62 => vex3 x true (fun _ => .vpunpckl .W32) p bs
+  | 1, 1, 0x63 => vex3 x true (fun _ => .vpackss .W16) p bs
+  | 1, 1, 0x64 => vex3 x true (fun _ => .vpcmpgt .W8) p bs
+  | 1, 1, 0x65 => vex3 x true (fun _ => .vpcmpgt .W16) p bs
+  | 1, 1, 0x66 => vex3 x true (fun _ => .vpcmpgt .W32) p bs
+  | 1, 1, 0x67 => vex3 x true (fun _ => .vpackus .W16) p bs
+  | 1, 1, 0x68 => vex3 x true (fun _ => .vpunpckh .W8) p bs
+  | 1, 1, 0x69 => vex3 x true (fun _ => .vpunpckh .W16) p bs
+  | 1, 1, 0x6A => vex3 x true (fun _ => .vpunpckh .W32) p bs
+  | 1, 1, 0x6B => vex3 x true (fun _ => .vpackss .W32) p bs
+  | 1, 1, 0x6C => vex3 x true (fun _ => .vpunpckl .W64) p bs
+  | 1, 1, 0x6D => vex3 x true (fun _ => .vpunpckh .W64) p bs
+  -- VEX.128.66.0F.W0 6E  vmovd xmm, r/m32        VEX.128.66.0F.W1 6E  vmovq xmm, r/m64
+  | 1, 1, 0x6E => if l0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      let d := avxReg .W128 r
+      if p.w then okA (.vmovIn .W64 d (rmAt p .W64 m)) rest else okA (.vmovIn .W32 d (rmAt p .W32 m)) rest
+    else none
+  -- VEX.66.0F 6F/7F  vmovdqa load/store        VEX.F3.0F 6F/7F  vmovdqu load/store
+  | 1, 1, 0x6F => vex2 x true (fun _ => .vmovdqa) p bs
+  | 1, 2, 0x6F => vex2 x true (fun _ => .vmovdqu) p bs
+  | 1, 1, 0x7F => vexStore x true (fun _ => .vmovdqa) p bs
+  | 1, 2, 0x7F => vexStore x true (fun _ => .vmovdqu) p bs
+  -- VEX.66.0F 70 ib  vpshufd        VEX.F3.0F 70 ib  vpshufhw        VEX.F2.0F 70 ib  vpshuflw
+  | 1, 1, 0x70 => vex2i x true (fun _ => .vpshufd) p bs
+  | 1, 2, 0x70 => vex2i x true (fun _ => .vpshufhw) p bs
+  | 1, 3, 0x70 => vex2i x true (fun _ => .vpshuflw) p bs
+  -- VEX.66.0F 71/72/73 /n ib  the shifts by an immediate (VEX.vvvv the destination)
+  | 1, 1, 0x71 => vexShiftGroup x p .W16 bs
+  | 1, 1, 0x72 => vexShiftGroup x p .W32 bs
+  | 1, 1, 0x73 => vexShiftGroup x p .W64 bs
+  -- VEX.66.0F 74..76  vpcmpeqb, w, d
+  | 1, 1, 0x74 => vex3 x true (fun _ => .vpcmpeq .W8) p bs
+  | 1, 1, 0x75 => vex3 x true (fun _ => .vpcmpeq .W16) p bs
+  | 1, 1, 0x76 => vex3 x true (fun _ => .vpcmpeq .W32) p bs
+  -- VEX.128.66.0F.W0 7E  vmovd r/m32, xmm (W1: vmovq r/m64)        VEX.128.F3.0F 7E  vmovq xmm, xmm/m64
+  | 1, 1, 0x7E => if l0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      let s := avxReg .W128 r
+      if p.w then okA (.vmovOut .W64 (rmAt p .W64 m) s) rest else okA (.vmovOut .W32 (rmAt p .W32 m) s) rest
+    else none
+  | 1, 2, 0x7E => if l0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      match m with
+      | .reg q => okA (.vmovq (avxReg .W128 r) (avxReg .W128 q)) rest
+      | .mem a => okA (.vmovIn .W64 (avxReg .W128 r) (.mem a)) rest
+    else none
+  -- VEX.128.66.0F.W0 C4 ib  vpinsrw xmm, xmm, r32/m16        VEX.128.66.0F.W0 C5 ib  vpextrw r32, xmm
+  | 1, 1, 0xC4 => if w0 then vexPinsr x p .W16 bs else none
+  | 1, 1, 0xC5 => if w0 && l0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+      match m with
+      | .reg s => okA (.vpextr .W16 (w' := .W32) (.reg (reg p .W32 r)) (avxReg .W128 s) i) rest
+      | .mem _ => none
+    else none
+  -- VEX.66.0F D1..D3  vpsrlw, d, q by xmm/m128        D4  vpaddq        D5  vpmullw
+  | 1, 1, 0xD1 => vexShiftX x true (fun _ => .vpsrl .W16) p bs
+  | 1, 1, 0xD2 => vexShiftX x true (fun _ => .vpsrl .W32) p bs
+  | 1, 1, 0xD3 => vexShiftX x true (fun _ => .vpsrl .W64) p bs
+  | 1, 1, 0xD4 => vex3 x true (fun _ => .vpadd .W64) p bs
+  | 1, 1, 0xD5 => vex3 x true (fun _ => .vpmull .W16) p bs
+  -- VEX.128.66.0F D6  vmovq xmm/m64, xmm
+  | 1, 1, 0xD6 => if l0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      match m with
+      | .reg q => okA (.vmovq (avxReg .W128 q) (avxReg .W128 r)) rest
+      | .mem a => okA (.vmovOut .W64 (.mem a) (avxReg .W128 r)) rest
+    else none
+  -- VEX.66.0F DA  vpminub        DB  vpand        DE  vpmaxub        DF  vpandn
+  | 1, 1, 0xDA => vex3 x true (fun _ => .vpminu .W8) p bs
+  | 1, 1, 0xDB => vex3 x true (fun _ => .vpand) p bs
+  | 1, 1, 0xDE => vex3 x true (fun _ => .vpmaxu .W8) p bs
+  | 1, 1, 0xDF => vex3 x true (fun _ => .vpandn) p bs
+  -- VEX.66.0F E1, E2  vpsraw, vpsrad by xmm/m128        E5  vpmulhw        EA  vpminsw        EB  vpor
+  -- EE  vpmaxsw        EF  vpxor
+  | 1, 1, 0xE1 => vexShiftX x true (fun _ => .vpsra .W16) p bs
+  | 1, 1, 0xE2 => vexShiftX x true (fun _ => .vpsra .W32) p bs
+  | 1, 1, 0xE5 => vex3 x true (fun _ => .vpmulhw) p bs
+  | 1, 1, 0xEA => vex3 x true (fun _ => .vpmins .W16) p bs
+  | 1, 1, 0xEB => vex3 x true (fun _ => .vpor) p bs
+  | 1, 1, 0xEE => vex3 x true (fun _ => .vpmaxs .W16) p bs
+  | 1, 1, 0xEF => vex3 x true (fun _ => .vpxor) p bs
+  -- VEX.66.0F F1..F3  vpsllw, d, q by xmm/m128        F4  vpmuludq        F8..FB  vpsub        FC..FE  vpadd
+  | 1, 1, 0xF1 => vexShiftX x true (fun _ => .vpsll .W16) p bs
+  | 1, 1, 0xF2 => vexShiftX x true (fun _ => .vpsll .W32) p bs
+  | 1, 1, 0xF3 => vexShiftX x true (fun _ => .vpsll .W64) p bs
+  | 1, 1, 0xF4 => vex3 x true (fun _ => .vpmuludq) p bs
+  | 1, 1, 0xF8 => vex3 x true (fun _ => .vpsub .W8) p bs
+  | 1, 1, 0xF9 => vex3 x true (fun _ => .vpsub .W16) p bs
+  | 1, 1, 0xFA => vex3 x true (fun _ => .vpsub .W32) p bs
+  | 1, 1, 0xFB => vex3 x true (fun _ => .vpsub .W64) p bs
+  | 1, 1, 0xFC => vex3 x true (fun _ => .vpadd .W8) p bs
+  | 1, 1, 0xFD => vex3 x true (fun _ => .vpadd .W16) p bs
+  | 1, 1, 0xFE => vex3 x true (fun _ => .vpadd .W32) p bs
+  -- VEX.66.0F38 00  vpshufb        17  vptest        20..25  vpmovsx        30..35  vpmovzx
+  | 2, 1, 0x00 => vex3 x true (fun _ => .vpshufb) p bs
+  | 2, 1, 0x17 => vex2 x true (fun _ a b => .vptest a b) p bs
+  | 2, 1, 0x20 => vexX x true (fun _ => .vpmovsx .W8 .W16) p bs
+  | 2, 1, 0x21 => vexX x true (fun _ => .vpmovsx .W8 .W32) p bs
+  | 2, 1, 0x22 => vexX x true (fun _ => .vpmovsx .W8 .W64) p bs
+  | 2, 1, 0x23 => vexX x true (fun _ => .vpmovsx .W16 .W32) p bs
+  | 2, 1, 0x24 => vexX x true (fun _ => .vpmovsx .W16 .W64) p bs
+  | 2, 1, 0x25 => vexX x true (fun _ => .vpmovsx .W32 .W64) p bs
+  | 2, 1, 0x30 => vexX x true (fun _ => .vpmovzx .W8 .W16) p bs
+  | 2, 1, 0x31 => vexX x true (fun _ => .vpmovzx .W8 .W32) p bs
+  | 2, 1, 0x32 => vexX x true (fun _ => .vpmovzx .W8 .W64) p bs
+  | 2, 1, 0x33 => vexX x true (fun _ => .vpmovzx .W16 .W32) p bs
+  | 2, 1, 0x34 => vexX x true (fun _ => .vpmovzx .W16 .W64) p bs
+  | 2, 1, 0x35 => vexX x true (fun _ => .vpmovzx .W32 .W64) p bs
+  -- VEX.66.0F38 29  vpcmpeqq        2B  vpackusdw        VEX.256.66.0F38.W0 36  vpermd        37  vpcmpgtq
+  | 2, 1, 0x29 => vex3 x true (fun _ => .vpcmpeq .W64) p bs
+  | 2, 1, 0x2B => vex3 x true (fun _ => .vpackus .W32) p bs
+  | 2, 1, 0x36 => vex3 x (x.l && w0) (fun _ => .vperm .W32) p bs
+  | 2, 1, 0x37 => vex3 x true (fun _ => .vpcmpgt .W64) p bs
+  -- VEX.66.0F38 38..3F  vpminsb, vpminsd, vpminuw, vpminud, vpmaxsb, vpmaxsd, vpmaxuw, vpmaxud        40  vpmulld
+  | 2, 1, 0x38 => vex3 x true (fun _ => .vpmins .W8) p bs
+  | 2, 1, 0x39 => vex3 x true (fun _ => .vpmins .W32) p bs
+  | 2, 1, 0x3A => vex3 x true (fun _ => .vpminu .W16) p bs
+  | 2, 1, 0x3B => vex3 x true (fun _ => .vpminu .W32) p bs
+  | 2, 1, 0x3C => vex3 x true (fun _ => .vpmaxs .W8) p bs
+  | 2, 1, 0x3D => vex3 x true (fun _ => .vpmaxs .W32) p bs
+  | 2, 1, 0x3E => vex3 x true (fun _ => .vpmaxu .W16) p bs
+  | 2, 1, 0x3F => vex3 x true (fun _ => .vpmaxu .W32) p bs
+  | 2, 1, 0x40 => vex3 x true (fun _ => .vpmull .W32) p bs
+  -- VEX.66.0F38 45  vpsrlvd (W0), vpsrlvq (W1)        46  vpsravd (W0)        47  vpsllvd (W0), vpsllvq (W1)
+  | 2, 1, 0x45 => vex3 x true (fun _ => .vpsrlv (if p.w then .W64 else .W32)) p bs
+  | 2, 1, 0x46 => vex3 x w0 (fun _ => .vpsrav .W32) p bs
+  | 2, 1, 0x47 => vex3 x true (fun _ => .vpsllv (if p.w then .W64 else .W32)) p bs
+  -- VEX.66.0F38.W0 58, 59, 78, 79  vpbroadcastd, q, b, w
+  | 2, 1, 0x58 => vexX x w0 (fun _ => .vpbroadcast .W32) p bs
+  | 2, 1, 0x59 => vexX x w0 (fun _ => .vpbroadcast .W64) p bs
+  | 2, 1, 0x78 => vexX x w0 (fun _ => .vpbroadcast .W8) p bs
+  | 2, 1, 0x79 => vexX x w0 (fun _ => .vpbroadcast .W16) p bs
+  -- VEX.66.0F38.W0 CF  vgf2p8mulb
+  | 2, 1, 0xCF => vex3 x w0 (fun _ => .vgf2p8mulb) p bs
+  -- VEX.128.66.0F38 DB  vaesimc        VEX.66.0F38 DC..DF  vaesenc, vaesenclast, vaesdec, vaesdeclast
+  | 2, 1, 0xDB => vex2 x l0 (fun _ => .vaesimc) p bs
+  | 2, 1, 0xDC => vex3 x true (fun _ => .vaesenc) p bs
+  | 2, 1, 0xDD => vex3 x true (fun _ => .vaesenclast) p bs
+  | 2, 1, 0xDE => vex3 x true (fun _ => .vaesdec) p bs
+  | 2, 1, 0xDF => vex3 x true (fun _ => .vaesdeclast) p bs
+  -- VEX.256.66.0F3A.W1 00 ib  vpermq        VEX.66.0F3A.W0 02 ib  vpblendd
+  | 3, 1, 0x00 => vex2i x (x.l && p.w) (fun _ => .vpermq) p bs
+  | 3, 1, 0x02 => vex3i x w0 (fun _ => .vpblendd) p bs
+  -- VEX.66.0F3A 0E ib  vpblendw        0F ib  vpalignr
+  | 3, 1, 0x0E => vex3i x true (fun _ => .vpblendw) p bs
+  | 3, 1, 0x0F => vex3i x true (fun _ => .vpalignr) p bs
+  -- VEX.128.66.0F3A.W0 14, 15  vpextrb, vpextrw        16  vpextrd (W0), vpextrq (W1)
+  | 3, 1, 0x14 => if w0 then vexPextr x p .W8 bs else none
+  | 3, 1, 0x15 => if w0 then vexPextr x p .W16 bs else none
+  | 3, 1, 0x16 => vexPextr x p (if p.w then .W64 else .W32) bs
+  -- VEX.128.66.0F3A.W0 20  vpinsrb        22  vpinsrd (W0), vpinsrq (W1)
+  | 3, 1, 0x20 => if w0 then vexPinsr x p .W8 bs else none
+  | 3, 1, 0x22 => vexPinsr x p (if p.w then .W64 else .W32) bs
+  -- VEX.256.66.0F3A.W0 38 ib  vinserti128 ymm, ymm, xmm/m128        39 ib  vextracti128 xmm/m128, ymm
+  | 3, 1, 0x38 => if x.l && w0 then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+      okA (.vinserti128 (.avx (avxReg .W256 r)) (.avx (avxReg .W256 x.v)) (xrm .W128 m) i) rest
+    else none
+  | 3, 1, 0x39 => if x.l && w0 && x.v == 0 then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+      okA (w := .W256) (.vextracti128 (xrm .W128 m) (avxReg .W256 r) i) rest
+    else none
+  -- VEX.66.0F3A 44 ib  vpclmulqdq        VEX.256.66.0F3A.W0 46 ib  vperm2i128
+  | 3, 1, 0x44 => vex3i x true (fun _ => .vpclmulqdq) p bs
+  | 3, 1, 0x46 => if x.l && w0 then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+      okA (w := .W256) (.vperm2i128 (.avx (avxReg .W256 r)) (.avx (avxReg .W256 x.v)) (xrm .W256 m) i) rest
+    else none
+  -- VEX.66.0F3A.W0 4C /is4  vpblendvb: the mask register in bits 7..4 of the last byte
+  | 3, 1, 0x4C => if w0 then (modrm p bs).bind fun (r, m, rest) =>
+      match rest with
+      | b :: rest =>
+        let w := x.width
+        okA (.vpblendvb (.avx (avxReg w r)) (.avx (avxReg w x.v)) (xrm w m) (avxReg w (b / 16 % 16))) rest
+      | [] => none
+    else none
+  -- VEX.66.0F3A.W1 CE ib  vgf2p8affineqb        CF ib  vgf2p8affineinvqb
+  | 3, 1, 0xCE => vex3i x p.w (fun _ => .vgf2p8affineqb) p bs
+  | 3, 1, 0xCF => vex3i x p.w (fun _ => .vgf2p8affineinvqb) p bs
+  -- VEX.128.66.0F3A DF ib  vaeskeygenassist
+  | 3, 1, 0xDF => vex2i x l0 (fun _ => .vaeskeygenassist) p bs
+  | _, _, _ => none
+
 /-- The rows of VEX (Graken). -/
 def vexRow (x : Vex) (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
-  vexBmi x p op bs
+  vexBmi x p op bs <|> vexAvx x p op bs
 
 /-- A VEX prefix (`C5` and one byte, or `C4` and two bytes) and the instruction after it (Graken). The register
 fields R, X, B (stored inverted) and W go into a `Prefixes` value (as REX would), with `rex` set. -/

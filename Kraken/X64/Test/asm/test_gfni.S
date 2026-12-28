@@ -1,5 +1,6 @@
 # Test: gf2p8mulb, gf2p8affineqb and gf2p8affineinvqb: products of bytes in GF(2^8), affine
 # transformations by the identity, the AES matrix and other matrices, from registers and memory
+# Requires: gfni
 
 # The stack should be dqword-aligned (so all m128 ops are OK)
 subq $0x50, %rsp

@@ -286,6 +286,30 @@ def _root_.BitVec.extendLanes (w : Nat) (n m : Nat) (signed : Bool) (src : BitVe
 def _root_.BitVec.insertLane {w : Nat} (c : Nat) (a : BitVec w) (i : Nat) (v : BitVec c) : BitVec w :=
   BitVec.ofLanes w c fun j => if j == i then v else a.lane c j
 
+/-- Lanes of `c` bits of `table` picked by the lanes of `idx`, by their value modulo the number of lanes
+(`vpermd`: across the whole vector). -/
+def _root_.BitVec.permuteLanes {w : Nat} (c : Nat) (idx table : BitVec w) : BitVec w :=
+  BitVec.ofLanes w c fun i => table.lane c ((idx.lane c i).toNat % (w / c))
+
+/-- Quadwords of `a` picked by two bits of `imm` each (`vpermq`: across the whole vector). -/
+def _root_.BitVec.permuteQwords {w : Nat} (a : BitVec w) (imm : BitVec 8) : BitVec w :=
+  BitVec.ofLanes w 64 fun i => a.lane 64 ((imm.toNat >>> (2 * (i % 4))) % 4)
+
+/-- Dwords from `b` where bit `i mod 8` of `imm` is set, and from `a` elsewhere (`vpblendd`). -/
+def _root_.BitVec.blendDwords {w : Nat} (a b : BitVec w) (imm : BitVec 8) : BitVec w :=
+  BitVec.ofLanes w 32 fun i => if imm.getLsbD (i % 8) then b.lane 32 i else a.lane 32 i
+
+/-- Each lane of `c` bits of `a` shifted by the same lane of `counts`: left (`vpsllv`), right logical
+(`vpsrlv`) or right arithmetic (`vpsrav`); a count of the lane width or more gives zero, or the sign. -/
+def _root_.BitVec.shiftLanesBy {w : Nat} (c : Nat) (kind : Nat) (a counts : BitVec w) : BitVec w :=
+  BitVec.ofLanes w c fun i =>
+    let x := a.lane c i
+    let k := (counts.lane c i).toNat
+    match kind with
+    | 0 => if k < c then x <<< k else 0
+    | 1 => if k < c then x >>> k else 0
+    | _ => x.sshiftRight k
+
 /-- The carry-less product of `a` and `b`: their product as polynomials over GF(2), bit `i` of a
 vector the coefficient of `x^i`. `a` shifted left by `i` is added (xored) for each bit `i` of `b`. -/
 def _root_.BitVec.clmul {w : Nat} (a b : BitVec w) : BitVec (2 * w) :=

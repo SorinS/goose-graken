@@ -118,3 +118,68 @@ private def at0x1008 : AvxRegOrMem .W128 := .mem { base := none, idx := none, di
     { s with zmms := ({} : RegZmms).set512 .mm1 0xf0#512 |>.set512 .mm2 0x0f#512 } with
   | .done st => st.data.status.zf && !st.data.status.cf && !st.data.status.of
   | _ => false
+
+/-! ## The VEX forms
+
+A VEX form reads its first source from a register of its own and clears every bit of the destination register
+above the operation width; the legacy form keeps them. AVX2 adds permutes across the 128-bit halves, broadcasts,
+blends of dwords and shifts of each lane by a count of its own. -/
+
+/-- All ones in zmm0, byte `i` of zmm1 holding `i` and byte `i` of zmm2 holding `0x80 + i`. -/
+private def vs : MachineData :=
+  { s with zmms := ({} : RegZmms).set512 .mm0 (BitVec.allOnes 512)
+      |>.set512 .mm1 (BitVec.ofLanes 512 8 fun i => BitVec.ofNat 8 i)
+      |>.set512 .mm2 (BitVec.ofLanes 512 8 fun i => BitVec.ofNat 8 (0x80 + i)) }
+
+private def zmm (r : RegMm) : Option MachineData → Option (BitVec 512) := Option.map (·.zmms.get512 r)
+
+-- `vpsubb %xmm2, %xmm1, %xmm0` clears zmm0 above 128 bits; `psubb %xmm1, %xmm0` keeps them.
+#guard (zmm .mm0 (final (runAvx (w := .W128) (.vpsub .W8 (.avx (.xmm .mm0)) (.avx (.xmm .mm1)) (.avx (.xmm .mm2))) vs))).map
+  (·.extractLsb' 128 384) == some 0#384
+#guard (zmm .mm0 (final (runAvx (w := .W128) (.psub .W8 (.avx (.xmm .mm0)) (.avx (.xmm .mm1))) vs))).map
+  (·.extractLsb' 128 384) == some (BitVec.allOnes 384)
+-- The first source is `src1`: `vpsubb` is `src1 - src2` (0x80 - 0 = 0x80 in every byte here).
+#guard (zmm .mm0 (final (runAvx (w := .W128) (.vpsub .W8 (.avx (.xmm .mm0)) (.avx (.xmm .mm2)) (.avx (.xmm .mm1))) vs))).map
+  (·.setWidth 128) == some (BitVec.ofLanes 128 8 fun _ => 0x80#8)
+
+-- `vpermd` picks dwords across the whole vector, by indices modulo 8.
+#guard BitVec.permuteLanes (w := 256) 32 (BitVec.ofLanes 256 32 fun i => BitVec.ofNat 32 (15 - i))
+    (BitVec.ofLanes 256 32 fun i => BitVec.ofNat 32 (100 + i)) ==
+  BitVec.ofLanes 256 32 fun i => BitVec.ofNat 32 (107 - i)
+-- `vpermq $0x1b` reverses the quadwords.
+#guard (BitVec.ofLanes 256 64 fun i => BitVec.ofNat 64 i).permuteQwords 0x1b#8 ==
+  BitVec.ofLanes 256 64 fun i => BitVec.ofNat 64 (3 - i)
+-- `vpblendd $0xa5`: dwords 0, 2, 5, 7 from the second source.
+#guard BitVec.blendDwords (w := 256) 0 (BitVec.allOnes 256) 0xa5#8 ==
+  0xffffffff_00000000_ffffffff_00000000_00000000_ffffffff_00000000_ffffffff#256
+-- `vpsllvd`, `vpsrlvd`, `vpsravd` by 0, 1, 31 and 32: a count of the lane width or more gives zero, or the sign.
+#guard BitVec.shiftLanesBy (w := 128) 32 0 (BitVec.ofLanes 128 32 fun _ => 0x80000001#32)
+    0x00000020_0000001f_00000001_00000000#128 == 0x00000000_80000000_00000002_80000001#128
+#guard BitVec.shiftLanesBy (w := 128) 32 1 (BitVec.ofLanes 128 32 fun _ => 0x80000001#32)
+    0x00000020_0000001f_00000001_00000000#128 == 0x00000000_00000001_40000000_80000001#128
+#guard BitVec.shiftLanesBy (w := 128) 32 2 (BitVec.ofLanes 128 32 fun _ => 0x80000001#32)
+    0x00000020_0000001f_00000001_00000000#128 == 0xffffffff_ffffffff_c0000000_80000001#128
+
+-- `vpbroadcastb` of memory reads one byte; `vpmovzxbw` into a ymm register reads 16; `vinserti128` 16, unaligned.
+#guard accessChecks (runAvx (w := .W256) (.vpbroadcast .W8 (.avx (.ymm .mm0)) at0x1008)) == some ([(0x1008, 0x1009)], [])
+#guard accessChecks (runAvx (w := .W256) (.vpmovzx .W8 .W16 (.avx (.ymm .mm0)) at0x1008)) == some ([(0x1008, 0x1018)], [])
+#guard accessChecks (runAvx (w := .W256) (.vinserti128 (.avx (.ymm .mm0)) (.avx (.ymm .mm1)) at0x1008 (.int64 1))) ==
+  some ([(0x1008, 0x1018)], [])
+-- `vpbroadcastb` puts byte 8 of memory in every byte of ymm0, and clears zmm0 above.
+#guard zmm .mm0 (final (runAvx (w := .W256) (.vpbroadcast .W8 (.avx (.ymm .mm0)) at0x1008))) ==
+  some ((BitVec.ofLanes 256 8 fun _ => 8#8).setWidth 512)
+-- `vinserti128 $1`: the high half from memory (bytes 8..23), the low half from ymm1 (bytes 0..15).
+#guard zmm .mm0 (final (runAvx (w := .W256) (.vinserti128 (.avx (.ymm .mm0)) (.avx (.ymm .mm1)) at0x1008 (.int64 1)) vs)) ==
+  some ((BitVec.ofLanes 256 8 fun i => BitVec.ofNat 8 (if i < 16 then i else i - 8)).setWidth 512)
+-- `vextracti128 $1, %ymm2, %xmm0`: bytes 16..31 of ymm2, zmm0 cleared above.
+#guard zmm .mm0 (final (runAvx (w := .W256) (.vextracti128 (.avx (.xmm .mm0)) (.ymm .mm2) (.int64 1)) vs)) ==
+  some ((BitVec.ofLanes 128 8 fun i => BitVec.ofNat 8 (0x90 + i)).setWidth 512)
+-- `vpblendvb %xmm2, %xmm0, %xmm1, %xmm3`: the mask in xmm2 has its top bit set in every byte, so xmm3 is xmm0.
+#guard zmm .mm3 (final (runAvx (w := .W128) (.vpblendvb (.avx (.xmm .mm3)) (.avx (.xmm .mm1)) (.avx (.xmm .mm0)) (.xmm .mm2)) vs)) ==
+  some ((BitVec.allOnes 128).setWidth 512)
+-- `vptest %ymm2, %ymm1`: ymm1 & ymm2 is not zero (zf clear), ~ymm1 & ymm2 is (cf clear: 0x80 + i has a bit
+-- that i lacks).
+#guard (final (runAvx (w := .W256) (.vptest (.avx (.ymm .mm1)) (.avx (.ymm .mm2))) vs)).map
+  (fun st => (st.status.zf, st.status.cf)) == some (false, false)
+#guard (final (runAvx (w := .W256) (.vptest (.avx (.ymm .mm0)) (.avx (.ymm .mm2))) vs)).map
+  (fun st => (st.status.zf, st.status.cf)) == some (false, true)
