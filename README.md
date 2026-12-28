@@ -3,7 +3,8 @@
 Graken is the Lean proof stack for verified x86-64 assembly in Goose:
 Kraken's semantics of x86-64 and AArch64 assembly, Doppio's program logic
 over it (X86WP), Doppio's reader of pinned assembly files (AsmRead), and
-Doppio's x86-64 byte decoder and SHA-256. It is an independent fork of
+Doppio's x86-64 byte decoder and SHA-256, with a reader of NASM-syntax
+assembly of Graken's own beside AsmRead's AT&T one. It is an independent fork of
 [Kraken](https://github.com/AeneasVerif/kraken), with those parts of
 [Doppio](https://github.com/leanprover/doppio), copied with attribution
 (NOTICE). It does not track either project, and is not affiliated with or
@@ -42,6 +43,7 @@ files byte for byte, and NOTICE lists the few files changed since.
 | `X86WP` (`X86WP.*`) | the program logic over Kraken's x86-64 semantics: rules for instructions, calls and loops, contracts, the `xstep` tactic |
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
+| `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; see below |
 | `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
 
 Kraken's executables: `krakenrunner_x64` and `krakenrunner_aarch64` run a
@@ -69,7 +71,8 @@ rev = "<commit>"
 
 `lake build` runs Kraken's Lean tests: the `*Tests` modules under `Kraken/`
 (semantics, tactics, parsers, and printers, which must round-trip every
-program of the hardware corpus), `Kraken/BugRepros/` and the examples.
+program of the hardware corpus), `Kraken/BugRepros/` and the examples; and
+Graken's own, `GrakenTests` (the NASM reader's, below).
 Kraken's differential tests check its semantics against a processor, Intel
 SDE and QEMU. They need Linux, and the x86-64 ones an x86-64 machine; see
 `Kraken/X64/Test/README.md` and `Kraken/AArch64/Test/README.md`:
@@ -84,11 +87,126 @@ python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed
 CI (`.github/workflows/ci.yml`) runs `lake build` and all four on
 ubuntu-latest.
 
+## NASM
+
+goose-goose's output, goose-asm's input and the files the proofs read are to
+be NASM text end to end. `Graken.Nasm` reads NASM-syntax x86-64 assembly into
+exactly the values Kraken's AT&T parser gives for the same program written in
+AT&T syntax (`Instr`, `Directive`, `Program`), and `asm_text_nasm` reads
+pinned NASM files as `asm_text` reads AT&T ones: the proofs do not depend on
+which syntax the file is in. Kraken's AT&T parser and AsmRead are unchanged.
+
+### The reader
+
+`Graken.Nasm.parseProgram : String → Except String Program` reads a text;
+`readText` gives each line's items with its line number, `readLine` one line
+in a state (`default rel`/`abs`, the label that owns local labels). It is a
+function over strings, run at elaboration time by `asm_text_nasm`.
+
+| NASM | Kraken |
+|---|---|
+| destination first, `mov rax, rdx`; mnemonics and registers in any case | Kraken's constructors take the destination first |
+| the operation width from the registers, else from `byte`/`word`/`dword`/`qword` (`oword`/`yword`/`zword` for vectors) on a memory operand | `Instr.regular aw w op`, `Instr.avx aw w op` |
+| `[base + index*scale + disp]`: the first unscaled register is the base, a scaled one (even `*1`) the index; `nosplit`; 32-bit registers | `AddrExpr` with address width 32 for 32-bit registers |
+| `[rel L]`, or `[L]` under `default rel` | `L(%rip)`: base `rip`, displacement `L - after_current_instruction` |
+| `[abs L]`, or `[L]` under `default abs` | the bare `L` |
+| numbers in nasm's spellings (`0x1f`, `1fh`, `0b101`, `17q`, `1_000`; `010` is ten), character constants, `+ - * / // << >> & \| ^ ~` in 64 bits | `ConstExpr.int64` |
+| with labels: `L`, `L + 8`, `L - 8`, `b - a`, as written | `.label`, `.add`, `.sub` |
+| `jmp L`, `call L`, `jcc L` (with `short`/`near`), `loop L` (`, ecx` or `a32`), `jrcxz`/`jecxz` | `.rel (L - after_current_instruction)` for `jmp`/`call`, the label for the others |
+| `rep` and `a32` before `movs*`/`stos*` (`movsd` is the dword move) | `.movs rep`, `.stos rep`, address width 32 |
+| `name:`, and a local label `.x`, which is `f.x` after `f:` as in nasm's symbol table | `Directive.label` |
+| `db`/`dw`/`dd`/`dq`, one directive per value; `align n` and `align n, db b` | `Directive.word 1/2/4/8`; `Directive.align n (some 0x90)`, `(some b)` |
+| `section`, `global`, `extern`, `static`, `bits 64`, `default rel`/`abs` | no directive (AsmRead's conventions use them) |
+
+Every `Operation` and `AvxOperation` of Kraken's syntax is read, with nasm's
+aliases (`jz`, `cmovnae`, `setpe`, `sal`, `loopz`, `movsxd`, `vmovdqu64`, ...).
+Beside nasm's own errors the reader refuses, with a message saying why, what
+nasm 3.02 assembles but whose meaning would be a guess:
+
+- a memory operand whose size nothing fixes (`inc [rax]`: nasm 3.02 takes the
+  first form of its table, here `byte`, with no warning);
+- an immediate that does not fit its field (nasm warns and truncates:
+  `add rax, 0x80000000`), and `-129` for a byte;
+- `rel` on a number or beside a register, and `[x]` with neither `rel`, `abs`
+  nor a `default` (nasm warns and makes them absolute);
+- `rsp` as an index and the scales 3, 5 and 9 (nasm rewrites them);
+- `movzx r64, r/m32` and `bswap r16`, which nasm writes as other
+  instructions under `-Ox` and refuses under `-O0`; `setcc` of 16 to 64
+  bits and `inc rax, rbx` (APX forms); `ret n`, `lock`, `repe`, SSE2
+  `movq`/`movd`, `syscall` and other instructions Kraken does not have;
+- `$`, `$$`, products and shifts of labels, `times`, `equ`, macros, segment
+  overrides.
+
+Where nasm writes another instruction than the text says, the reader gives
+what the text says, as Kraken's parser does for AT&T text. The effect is the
+same; the bytes decode to another value of Kraken's syntax, which a check of
+the binary against the proved program (A5) has to allow for:
+
+| text | nasm writes |
+|---|---|
+| `[rbx*2]`, `[rbx*1]`, `[rbx*2+8]` | `[rbx+rbx]`, `[rbx]`, `[rbx+rbx+8]`, unless `nosplit` |
+| `test rax, [rdi]` | `test [rdi], rax`: one encoding for both orders |
+| `xchg rbx, rcx` | `xchg rcx, rbx`: the first register in ModRM.reg |
+| `imul rax, 3` | `imul rax, rax, 3` |
+| `mov rax, 1`, `mov r9, 7` (0 ≤ n < 2^32) | under `-Ox` (nasm's and goose-asm's default) `mov eax, 1`, `mov r9d, 7`; `strict qword`/`strict dword` keep 64 bits |
+| `movsx ax, al`, `movsx eax, ax`, `movsxd rax, eax` | under `-Ox` `cbw`, `cwde`, `cdqe` (Kraken's `movsx` all the same) |
+
+What Kraken's syntax has and NASM cannot write: a numeric RIP-relative
+displacement (`8(%rip)`: nasm has no `rip` register, and `[rel 8]` is
+absolute), 16-bit addresses (`jcxz`, `loopw`, `addr16`), GNU's `.nop`,
+`.nops` and `.align n` without a fill, a high-byte register beside a REX
+register (`movb %ah, %sil`), 8-bit `bt*`, and an immediate wider than its
+field (`addb $65280, %al`).
+
+### `asm_text_nasm`
+
+```lean
+import Graken.Nasm.AsmText
+
+asm_text_nasm text from "../text/nasm/MANIFEST" sha256 "<MANIFEST's sha256>" allowed "../text/allowed-instructions.tsv"
+```
+
+declares what `asm_text` declares (`text.fn.<stem>`, `text.code`,
+`text.rodata`, `text.labels`, `text.fns`, `text.lines`, ...), for files
+`<stem>.asm` that the MANIFEST pins; `asm_text_nasm_open ... outside [...]`
+is `asm_text_open`'s twin. Each instruction's AT&T spelling in AsmRead's
+conventions (`Graken.Nasm.ATT.attLine`: `leaq`, `cmovel`, `retq`, `callq`,
+`movabsq`, ...) goes through Kraken's parser, whose term must be the
+reader's value and is the one declared, and AsmRead's own `lexInstr`,
+`checkInstr` and allowed list judge it: an instruction is allowed or refused
+whatever the syntax it is written in. A file follows AsmRead's conventions in
+NASM's spelling: `bits 64` and `default rel` may come first, then
+`section .text`, `global f` (or `global f:function`), labels alone on their
+line, instructions, and optionally `section .rodata` with labels,
+`align n, db 0` and `db`/`dw`/`dd`/`dq` of one number each; a table is
+`<function>__<name>` or declared by `static T:data`. Inside a function a NASM
+local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
+`asm_file` blocks are not supported.
+
+### How it is tested
+
+`lake build` runs these (`GrakenTests`):
+
+| Test | What |
+|---|---|
+| `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 984 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 148 of the 150 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
+| `Verdicts` | for the 1,055 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (605 allowed, 450 refused) |
+| `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
+| `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 474 forms of the allowed list and 141 lines of hand-written programs, with their data words; 510 lines use opcodes outside the decoder's table; the lines marked `divergent:` differ as the table above says |
+| `Reject` | the reader refuses the 38 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 40 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
+
+CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
+`NASM=path` for another nasm) regenerates `tests/nasm/bytes/forms.asm` (by
+`tools/nasm/Forms.lean`), the bytes of every line of `tests/nasm/bytes` from
+nasm's listing, and nasm's verdict on every line of `tests/nasm/reject`. The
+files here come from nasm 3.02 (`tests/nasm/NASM-VERSION`).
+
 ## Plans
 
-Next come a reader for NASM-syntax assembly beside AsmRead's AT&T one (N1),
-and a check that a binary's bytes decode, by `Doppio.Bytes.decode`, to the
-program that was proved (A5).
+The NASM reader (N1) is above. Next comes a check that a binary's bytes
+decode, by `Doppio.Bytes.decode`, to the program that was proved (A5); for
+NASM files it has to allow for the instructions nasm writes otherwise than
+the text says (the table above).
 
 Kraken's README is kept as `docs/kraken/README.md`, and `GUIDELINES.md` is
 its guide to the design of the semantics.
