@@ -130,8 +130,41 @@ def Expr.eval : Expr → Except String Nat
     | "^" => return x ^^^ y
     | _ => throw s!"operator '{op}' is not supported"
 
+/-- What a name is in nasm when it is a register Kraken's syntax does not have: such a name is never a
+label (nasm reads `mov ax, ds` as a segment register, `mov rax, r16` as an APX register). -/
+def foreignReg? (name : String) : Option String :=
+  let s := name.map Char.toLower
+  let numbered (p : String) (lo hi : Nat) : Bool :=
+    s.startsWith p && (s.length > p.length) &&
+      match (s.drop p.length).toString.toNat? with
+      | some k => lo ≤ k && k < hi && toString k == (s.drop p.length).toString
+      | none => false
+  let apx : Bool :=
+    let t := if s.endsWith "d" || s.endsWith "w" || s.endsWith "b" then (s.dropEnd 1).toString else s
+    t.startsWith "r" && t.length > 1 &&
+      match (t.drop 1).toString.toNat? with
+      | some k => 16 ≤ k && k < 32 && toString k == (t.drop 1).toString
+      | none => false
+  if ["es", "cs", "ss", "ds", "fs", "gs"].contains s then some "a segment register"
+  else if ["rip", "eip", "ip"].contains s then some "the instruction pointer (write [rel label])"
+  else if numbered "cr" 0 16 || numbered "dr" 0 16 || numbered "tr" 0 8 then some "a control, debug or test register"
+  else if s == "st" || numbered "st" 0 8 then some "an x87 register"
+  else if numbered "mm" 0 8 then some "an MMX register"
+  else if numbered "k" 0 8 then some "an AVX-512 mask register"
+  else if numbered "bnd" 0 4 then some "a bound register"
+  else if numbered "tmm" 0 8 then some "a tile register"
+  else if apx then some "an APX register"
+  else none
+
+/-- nasm's keywords, which are no label. -/
+def nasmKeywords : List String :=
+  ["byte", "word", "dword", "qword", "tword", "oword", "yword", "zword", "far", "near", "short", "strict",
+   "nosplit", "rel", "abs", "seg", "wrt", "to", "ptr", "offset"]
+
 /-- The label a name stands for: a local label `.x` belongs to `scope`, the last non-local label. -/
 def resolveLabel (scope : Option String) (s : String) : Except String String := do
+  if let some what := foreignReg? s then throw s!"'{s}' is {what} in nasm, which Kraken's syntax does not have"
+  if nasmKeywords.contains (s.map Char.toLower) then throw s!"'{s}' is a nasm keyword, not a label"
   let s := if s.startsWith "$" then (s.drop 1).toString else s
   if s.startsWith ".." then throw s!"'{s}': nasm's special labels (..@, ..start) are not supported"
   if s.startsWith "." then

@@ -37,3 +37,4 @@ lea rax, [rax-rbx]	error	assertion i == -1 || s > 0 failed in mref_set_optype at
 call short L	error	error: invalid combination of opcode and operands
 jmp dword [rax]	error	error: instruction not supported in 64-bit mode
 vmovdqu zmm0, [rax]	error	error: invalid combination of opcode and operands
+lea rax, [rel far]	error	error: invalid size specification in effective address

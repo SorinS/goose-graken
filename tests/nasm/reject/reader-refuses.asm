@@ -40,3 +40,7 @@ times 2 nop
 x equ 3
 repe movsb
 inc rax, rbx
+mov ax, ds
+mov rax, cr0
+mov rax, r16
+mov rax, k1

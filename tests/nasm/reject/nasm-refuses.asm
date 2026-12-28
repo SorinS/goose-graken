@@ -38,3 +38,4 @@ lea rax, [rax-rbx]
 call short L
 jmp dword [rax]
 vmovdqu zmm0, [rax]
+lea rax, [rel far]

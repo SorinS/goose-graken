@@ -91,6 +91,7 @@ def symName (t : Tok) : Except String String :=
 
 def checkLabelName (s : String) : Except String Unit := do
   if isRegName s then throw s!"'{s}' is a register, not a label"
+  let _ ← resolveLabel none s
   if s.startsWith ".." then throw s!"'{s}': nasm's special labels are not supported"
 
 /-- `global name`, `global name:function`, `global name:data`, `static name:data`, `extern name`. -/

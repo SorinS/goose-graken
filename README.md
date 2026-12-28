@@ -134,6 +134,9 @@ nasm 3.02 assembles but whose meaning would be a guess:
   instructions under `-Ox` and refuses under `-O0`; `setcc` of 16 to 64
   bits and `inc rax, rbx` (APX forms); `ret n`, `lock`, `repe`, SSE2
   `movq`/`movd`, `syscall` and other instructions Kraken does not have;
+- the names of registers Kraken does not have (`ds`, `cr0`, `st0`, `k1`,
+  APX's `r16`) and nasm's keywords (`far`, `wrt`), which would otherwise be
+  read as labels;
 - `$`, `$$`, products and shifts of labels, `times`, `equ`, macros, segment
   overrides.
 
@@ -193,7 +196,7 @@ local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
 | `Verdicts` | for the 1,055 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (605 allowed, 450 refused) |
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
 | `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 474 forms of the allowed list and 141 lines of hand-written programs, with their data words; 510 lines use opcodes outside the decoder's table; the lines marked `divergent:` differ as the table above says |
-| `Reject` | the reader refuses the 38 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 40 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
+| `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 44 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
 
 CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
 `NASM=path` for another nasm) regenerates `tests/nasm/bytes/forms.asm` (by

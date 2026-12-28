@@ -35,7 +35,7 @@ def rejectReport (name : String) (nasmMust : String → Bool) : MetaM String := 
   return s!"{name}: the reader refuses all {rows.length} lines\n" ++ "\n".intercalate out.toList
 
 /--
-info: nasm-refuses: the reader refuses all 38 lines
+info: nasm-refuses: the reader refuses all 39 lines
 movzx eax, [rax]
   nasm: error: invalid operand sizes for instruction
   reader: the size of the source of 'movzx' is not specified: write byte, word or dword
@@ -150,11 +150,14 @@ jmp dword [rax]
 vmovdqu zmm0, [rax]
   nasm: error: invalid combination of opcode and operands
   reader: 'vmovdqu' (VEX only) takes xmm0..xmm15 and ymm0..ymm15, not zmm0
+lea rax, [rel far]
+  nasm: error: invalid size specification in effective address
+  reader: 'far' is a nasm keyword, not a label
 -/
 #guard_msgs in
 run_meta do logInfo (← rejectReport "nasm-refuses" (· == "error"))
 /--
-info: reader-refuses: the reader refuses all 40 lines
+info: reader-refuses: the reader refuses all 44 lines
 inc [rax]
   nasm: assembles it
   reader: the operation size of 'inc' is not specified: write byte, word, dword or qword on the memory operand
@@ -275,6 +278,18 @@ repe movsb
 inc rax, rbx
   nasm: assembles it
   reader: 'inc' takes 1 operand, not 2
+mov ax, ds
+  nasm: assembles it
+  reader: 'ds' is a segment register in nasm, which Kraken's syntax does not have
+mov rax, cr0
+  nasm: assembles it
+  reader: 'cr0' is a control, debug or test register in nasm, which Kraken's syntax does not have
+mov rax, r16
+  nasm: assembles it
+  reader: 'r16' is an APX register in nasm, which Kraken's syntax does not have
+mov rax, k1
+  nasm: assembles it
+  reader: 'k1' is an AVX-512 mask register in nasm, which Kraken's syntax does not have
 -/
 #guard_msgs in
 run_meta do logInfo (← rejectReport "reader-refuses" (· != "error"))

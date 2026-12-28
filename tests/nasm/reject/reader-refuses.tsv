@@ -39,3 +39,7 @@ times 2 nop	ok
 x equ 3	ok	
 repe movsb	ok	
 inc rax, rbx	ok	
+mov ax, ds	ok	
+mov rax, cr0	ok	
+mov rax, r16	ok	
+mov rax, k1	ok	
