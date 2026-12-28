@@ -8,7 +8,7 @@
 name = "graken"
 version = "0.1.0"
 defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel",
-  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken"]
+  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken", "GrakenTests"]
 requiresModuleSystem = true
 
 [leanOptions]
@@ -74,3 +74,11 @@ name = "Graken"
 globs = ["Graken.*"]
 leanOptions = { weak.Elab.async = false }
 
+# Its tests, which lake build runs: the NASM reader against Kraken's AT&T
+# parser (the allowed list's forms, Kraken's printer and hardware corpora),
+# against nasm's bytes and refusals (tests/nasm), and asm_text_nasm against
+# asm_text. They read their files from the package's root.
+[[lean_lib]]
+name = "GrakenTests"
+globs = ["GrakenTests.+"]
+leanOptions = { weak.Elab.async = false }
