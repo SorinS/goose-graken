@@ -1,3 +1,4 @@
+# Changed by Graken (Apache License 2.0, section 4(b); see NOTICE): rows for the instructions of S1 (semantics "Graken S1") added, and rows of Kraken's instructions that X86WP steps changed to allowed with their rule and test. A line without a tab is not a row.
 mnemonic	operands	state	semantics	rule	test	notes	feature
 addb	r8,r8	allowed	Kraken f354d1e3 Operation.add	-	-	-	-
 addb	imm,r8	allowed	Kraken f354d1e3 Operation.add	-	-	-	-

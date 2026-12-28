@@ -4,7 +4,9 @@ Graken is the Lean proof stack for verified x86-64 assembly in Goose:
 Kraken's semantics of x86-64 and AArch64 assembly, Doppio's program logic
 over it (X86WP), Doppio's reader of pinned assembly files (AsmRead), and
 Doppio's x86-64 byte decoder and SHA-256, with a reader of NASM-syntax
-assembly of Graken's own beside AsmRead's AT&T one. It is an independent fork of
+assembly of Graken's own beside AsmRead's AT&T one, and the vector and crypto
+instructions that crypto code uses (AES-NI, PCLMULQDQ, SHA, GFNI, the SSE and
+AVX2 integer operations, BMI, ADX, CRC32) in every layer. It is an independent fork of
 [Kraken](https://github.com/AeneasVerif/kraken), with those parts of
 [Doppio](https://github.com/leanprover/doppio), copied with attribution
 (NOTICE). It does not track either project, and is not affiliated with or
@@ -32,7 +34,7 @@ Every Lean module keeps its name (`Kraken.*`, `X86WP.*`, `AsmRead.*`,
 `ConLecheStatement.*`, `Doppio.Bytes.*`), so a project that used Kraken and
 a copy of X86WP moves to Graken without changing an import. The first
 commit is Kraken's tree as it was at f354d1e3, the second adds Doppio's
-files byte for byte, and NOTICE lists the few files changed since.
+files byte for byte, and NOTICE lists the files changed since.
 
 ## What's in it
 
@@ -40,11 +42,11 @@ files byte for byte, and NOTICE lists the few files changed since.
 |---|---|
 | `Kraken` (`Kraken.*`) | x86-64 and AArch64: syntax, semantics, parsers and printers, separation logic, tactics, and Kraken's own tests and examples |
 | `KrakenAArch64` | the root module of the AArch64 part |
-| `X86WP` (`X86WP.*`) | the program logic over Kraken's x86-64 semantics: rules for instructions, calls and loops, contracts, the `xstep` tactic |
+| `X86WP` (`X86WP.*`) | the program logic over Kraken's x86-64 semantics: rules for instructions, calls and loops, contracts, the `xstep` tactic; Graken's rules for the vector and bit-manipulation instructions (`X86WP/Rules/Vec.lean`, `X86WP/Rules/Bmi.lean`) |
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
 | `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; see below |
-| `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
+| `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals; Graken's rows read the mandatory prefixes, the maps `0F 38` and `0F 3A` and VEX). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
 
 Kraken's executables: `krakenrunner_x64` and `krakenrunner_aarch64` run a
 program in Kraken's semantics and drive its fuzzers, and `att2intel` prints
@@ -132,8 +134,10 @@ nasm 3.02 assembles but whose meaning would be a guess:
 - `rsp` as an index and the scales 3, 5 and 9 (nasm rewrites them);
 - `movzx r64, r/m32` and `bswap r16`, which nasm writes as other
   instructions under `-Ox` and refuses under `-O0`; `setcc` of 16 to 64
-  bits and `inc rax, rbx` (APX forms); `ret n`, `lock`, `repe`, SSE2
-  `movq`/`movd`, `syscall` and other instructions Kraken does not have;
+  bits and `inc rax, rbx` (APX forms); `ret n`, `lock`, `repe`, `syscall`,
+  SSE4.2's string instructions and other instructions Kraken does not have;
+- the vector registers 16 to 31 in an instruction that Graken reads only in
+  its VEX encoding;
 - the names of registers Kraken does not have (`ds`, `cr0`, `st0`, `k1`,
   APX's `r16`) and nasm's keywords (`far`, `wrt`), which would otherwise be
   read as labels;
@@ -192,10 +196,10 @@ local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
 
 | Test | What |
 |---|---|
-| `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 984 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 148 of the 150 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
-| `Verdicts` | for the 1,055 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (605 allowed, 450 refused) |
+| `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 190 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
+| `Verdicts` | for the 1,578 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (1,350 allowed, 228 refused) |
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
-| `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 474 forms of the allowed list and 141 lines of hand-written programs, with their data words; 510 lines use opcodes outside the decoder's table; the lines marked `divergent:` differ as the table above says |
+| `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,255 forms of the allowed list and 141 lines of hand-written programs, with their data words; 270 lines use opcodes outside the decoder's table; the lines marked `divergent:` differ as the table above says |
 | `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 44 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
 
 CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
@@ -204,12 +208,58 @@ CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
 nasm's listing, and nasm's verdict on every line of `tests/nasm/reject`. The
 files here come from nasm 3.02 (`tests/nasm/NASM-VERSION`).
 
+## Vector and crypto instructions
+
+S1 adds to Kraken's x86-64 model the integer vector and the crypto instructions
+that crypto code uses, in their legacy SSE and their VEX forms, each in every
+layer: its syntax and its semantics in Kraken (from the SDM's pseudocode),
+Kraken's AT&T parser, the NASM reader, both printers, a step rule in X86WP, the
+rows of the allowed list (`allowed`, with the rule), the rows of the decoder,
+and tests.
+
+| Family | Instructions |
+|---|---|
+| crypto | AES-NI (`aesenc`, `aesenclast`, `aesdec`, `aesdeclast`, `aesimc`, `aeskeygenassist`), PCLMULQDQ, SHA-1 (`sha1rnds4`, `sha1nexte`, `sha1msg1`, `sha1msg2`; Kraken has SHA-256's), GFNI (`gf2p8mulb`, `gf2p8affineqb`, `gf2p8affineinvqb`) |
+| bits | CRC32, POPCNT, LZCNT, TZCNT, ADX (`adcx`, `adox`), BMI1 (`andn`, `bextr`, `blsi`, `blsmsk`, `blsr`), BMI2 (`bzhi`, `mulx`, `pdep`, `pext`, `rorx`, `sarx`, `shlx`, `shrx`) |
+| SSE2 to SSE4.1 | `padd` and `psub` of every width, `pmuludq`, `pmulld`, `pmullw`, `pmulhw`, `pcmpeq`, `pcmpgt`, `pmin`, `pmax`, `pack`, `punpck`, `psll`, `psrl`, `psra`, `pslldq`, `psrldq`, `pextr`, `pinsr`, `pmovzx`, `pmovsx`, `ptest`, `pblendvb`, `pblendw`, `palignr`, `pshufb`, `pshufd`, `pshufhw`, `pshuflw`, `pand`, `pandn`, `por`, `pxor`, `movd`, `movq`, the 128-bit moves |
+| VEX | the VEX forms of these on xmm and ymm, with VAES and VPCLMULQDQ on ymm; AVX2's `vpermd`, `vpermq`, `vperm2i128`, `vpbroadcast`, `vinserti128`, `vextracti128`, `vpblendd`, `vpsllv`, `vpsrlv`, `vpsrav`; `vzeroupper` |
+
+The semantics are in `Kraken/X64/Aes.lean` (FIPS 197's S-boxes, rounds and key
+assist), `Sha1.lean` (FIPS 180-4), `Gfni.lean` (the inverse and the affine
+transformation in GF(2^8)), `Bits.lean` (`pdep`, `pext`, CRC-32C) and lane
+helpers in `SIMD.lean`. A legacy SSE form keeps the bits of its register above
+128 and checks the alignment of a 16-byte memory source; a VEX form clears the
+bits of its destination register above its width and checks no alignment.
+
+`lake build` runs the semantics against published values
+(`Kraken/X64/CryptoTests.lean`: FIPS 197's key expansion, cipher and inverse
+cipher through the instructions and its rounds on ymm, the S-box as GFNI's
+affine inverse, FIPS 180-4's "abc" through the SHA-1 instructions, the
+products of Intel's carry-less multiplication white paper, CRC-32C's check
+value) and the SDM's examples (`Kraken/X64/SimdTests.lean`), and the parser,
+printer and NASM tests over the new forms. On hardware, 40 programs in
+`Kraken/X64/Test/asm` cover them (`asm_tests.py`), and every new mnemonic is in
+the fuzzer's pool (`fuzz_x64.py`); a program whose `# Requires:` line names a
+CPU flag the host lacks (`sha_ni`, `gfni`, `vaes`, ...) is not run natively.
+
+`GrakenTests/Demo/Clmul.lean` proves a NASM routine with these instructions:
+`tests/simd/clmul/clmul64.asm` returns in `rdx:rax` the carry-less product of
+`rdi` and `rsi` (`movq`, `pclmulqdq`, `movq`, `pextrq`). `asm_text_nasm` reads it
+pinned by its SHA-256, X86WP's rules step through it, and
+`clmul64_meets_code` says that `rdx:rax` is `BitVec.clmul a b` under the System V
+contract, with the standard axioms only.
+
+Not in S1: SSE4.2's string instructions, floating point, FMA, F16C, AVX-512 (the
+EVEX encodings; the VEX forms take the registers 0 to 15), AMX and the gathers.
+The immediate shifts of a memory operand (`vpsrld $n, m, %xmm`) exist only in
+EVEX and stay `meaning-not-stepped`.
+
 ## Plans
 
-The NASM reader (N1) is above. Next comes a check that a binary's bytes
-decode, by `Doppio.Bytes.decode`, to the program that was proved (A5); for
-NASM files it has to allow for the instructions nasm writes otherwise than
-the text says (the table above).
+The NASM reader (N1) and the vector and crypto instructions (S1) are above.
+Next comes a check that a binary's bytes decode, by `Doppio.Bytes.decode`, to
+the program that was proved (A5); for NASM files it has to allow for the
+instructions nasm writes otherwise than the text says (the table above).
 
 Kraken's README is kept as `docs/kraken/README.md`, and `GUIDELINES.md` is
 its guide to the design of the semantics.

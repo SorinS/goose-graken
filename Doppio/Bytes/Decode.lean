@@ -29,8 +29,15 @@ not occur:
 * the sixteen conditions of `70+cc`, `0F 40+cc`, `0F 80+cc` and `0F 90+cc`;
 * the eight registers of `50+r`, `58+r`, `B8+r` and `0F C8+r`;
 * the shifts `shl`, `shr` and `sar` in the rows `C1`, `D1`, `D3` (the rotates of this group are not in the table).
-Everything else is `none`: no other prefix than the operand-size prefix `66` and REX, no segment, lock or repeat prefix,
-no address-size prefix, no VEX or EVEX, no opcode outside the table below.
+
+(Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
+opcode maps `0F 38` and `0F 3A`, and VEX (`C4` and two bytes, `C5` and one), for the SSE2 to SSE4.2 integer
+instructions, AES, PCLMULQDQ, SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, and the AVX and AVX2 forms
+of the vector ones (with VAES and VPCLMULQDQ). Each of these rows reads its own prefixes, VEX.W and VEX.L where the
+manual fixes them, and VEX.vvvv `1111b` where the instruction has no use for it; other prefixes give `none`.
+
+Everything else is `none`: no segment, lock or address-size prefix, no `F2` or `F3` but as the mandatory prefix of a
+row of Graken's, no EVEX, no opcode outside the table below.
 
 What an answer of `decode` means is `Decoded.interp` (`Doppio/Bytes/Meaning.lean`): Kraken's semantics of the
 instruction. Two rows are of a kind of their own:
@@ -44,6 +51,9 @@ The format, in the order of the bytes:
 
     [66]  [REX = 0100WRXB]  opcode (one byte, or 0F and one byte)  [ModRM = mod reg rm]  [SIB = scale index base]
     [displacement: 1 or 4 bytes]  [immediate: 1, 2, 4 or 8 bytes]
+
+and in Graken's rows `[66] [F2 or F3]` (in either order) before REX, the maps `0F 38` and `0F 3A`, or a VEX prefix in
+place of the prefixes, REX and the map bytes.
 
 A displacement, a relative target and an immediate are little-endian and signed. Kraken's syntax holds a constant as
 a 64-bit number (`ConstExpr.int64`); the decoder gives a displacement and a relative target sign-extended to 64 bits,

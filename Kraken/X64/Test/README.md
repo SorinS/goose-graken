@@ -28,11 +28,12 @@ Note: Always consult the [Intel SDM](https://intel.github.io/SDM/sdm.html) to id
 
 Under Intel SDE, or natively on a host with AVX-512F, the runner compares all of `zmm0` to `zmm31`; native execution on other hosts compares `ymm0` to `ymm15`.
 
-A test that needs AVX-512 says so on one of its comment lines:
+A test that needs AVX-512, or another extension, says so on one of its comment lines, with the CPU flags as `/proc/cpuinfo` names them:
 ```
 # Requires: avx512f
+# Requires: aes avx2 vaes
 ```
-On hosts without AVX-512F, native execution is skipped and the test still runs under Intel SDE (skipping altogether only with `--skip-sde`).
+On hosts without one of them, native execution is skipped and the test still runs under Intel SDE (skipping altogether only with `--skip-sde`).
 
 ## Running Tests
 
