@@ -1,0 +1,41 @@
+line	nasm	message
+inc [rax]	ok	
+add [rax], 1	ok	
+mov [rax], 1	ok	
+push [rax]	ok	
+pop [rax]	ok	
+bt [rax], 3	ok	
+test [rax], 1	ok	
+neg [rax]	ok	
+shl [rax], 1	ok	
+add rax, 0x80000000	warning	warning: signed dword exceeds bounds [-w+number-overflow]
+and rax, 0xffffffff	warning	warning: signed dword exceeds bounds [-w+number-overflow]
+add eax, 0x100000000	warning	warning: dword exceeds bounds [-w+number-overflow]
+add al, 256	warning	warning: byte exceeds bounds [-w+number-overflow]
+add al, -129	ok	
+shl rax, 256	warning	warning: unsigned byte exceeds bounds [-w+number-overflow]
+pshufd xmm0, xmm1, 256	warning	warning: byte exceeds bounds [-w+number-overflow]
+mov qword [rax], 0x80000000	warning	warning: signed dword exceeds bounds [-w+number-overflow]
+mov rax, [rel 0]	warning	warning: absolute address can not be RIP-relative [-w+ea-absolute]
+mov rax, [0]	warning	warning: absolute address can not be RIP-relative [-w+ea-absolute]
+lea rax, [rel L+rbx]	warning	warning: indirect address displacements cannot be RIP-relative [-w+other]
+lea rax, [rax+rsp]	ok	
+lea rax, [rsp*1]	ok	
+lea rax, [rbx*3]	ok	
+movzx rax, eax	ok	
+bswap ax	ok	
+sete eax	ok	
+ret 8	ok	
+movsd xmm0, xmm1	ok	
+movq xmm1, rax	ok	
+movd xmm0, eax	ok	
+lock add [rax], eax	ok	
+syscall	ok	
+mov eax, $0f	warning	warning: $ prefix for hexadecimal is deprecated [-w+number-deprecated-hex]
+mov rax, 18446744073709551616	warning	warning: numeric constant 18446744073709551616 does not fit in 64 bits [-w+number-overflow]
+jmp L+8	ok	
+mov rax, $	ok	
+times 2 nop	ok	
+x equ 3	ok	
+repe movsb	ok	
+inc rax, rbx	ok	

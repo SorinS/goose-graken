@@ -1,0 +1,39 @@
+line	nasm	message
+movzx eax, [rax]	error	error: invalid operand sizes for instruction
+movsx rax, [rax]	error	error: invalid operand sizes for instruction
+lea rax, [rip+8]	error	error: symbol `rip' not defined
+mov rax, qword ptr [rax]	error	error: symbol `ptr' not defined
+jcxz L	error	error: invalid operand sizes for instruction
+loopw L	error	error: invalid operand sizes for instruction
+push dword 1	error	error: instruction not valid with 32-bit operand size
+push eax	error	error: instruction not valid with 32-bit operand size
+pop eax	error	error: instruction not valid with 32-bit operand size
+xchg [rax], [rbx]	error	error: invalid combination of opcode and operands
+mov [rax], [rbx]	error	error: invalid combination of opcode and operands
+lea rax, rbx	error	error: invalid combination of opcode and operands
+adcx rax, ebx	error	error: invalid combination of opcode and operands
+mulx eax, ebx, rcx	error	error: invalid combination of opcode and operands
+lea rax, [rax+rsp*2]	error	error: invalid 64-bit effective address
+lea rax, [rsp*2]	error	error: invalid 64-bit effective address
+lea rax, [rax*16]	error	error: invalid 64-bit effective address
+mov rax, [rax+rbx+rcx]	error	error: invalid effective address: too many registers
+mov ax, [eax+rbx]	error	error: impossible combination of address sizes
+mov al, [bx]	error	error: impossible combination of address sizes
+mov sil, ah	error	error: cannot use high byte register in this instruction
+mov r8b, ah	error	error: cannot use high byte register in this instruction
+movzx rax, ah	error	error: cannot use high byte register in this instruction
+shl rax	error	error: invalid combination of opcode and operands
+add rax	error	error: invalid combination of opcode and operands
+cmp 1, rax	error	error: invalid combination of opcode and operands
+mov eax, 12h3	error	error: expression syntax error
+mov eax, 0b2	error	error: expression syntax error
+mov eax, 9q	error	error: expression syntax error
+mov eax, 1e3	error	error: expression syntax error
+bt al, 3	error	error: invalid combination of opcode and operands
+vpand zmm0, zmm1, zmm2	error	error: invalid combination of opcode and operands
+paddd [rax], xmm0	error	error: invalid combination of opcode and operands
+movdqa xmm16, xmm1	error	error: this use of registers 16-31 not supported for this instruction
+lea rax, [rax-rbx]	error	assertion i == -1 || s > 0 failed in mref_set_optype at asm/parser.c:283
+call short L	error	error: invalid combination of opcode and operands
+jmp dword [rax]	error	error: instruction not supported in 64-bit mode
+vmovdqu zmm0, [rax]	error	error: invalid combination of opcode and operands
