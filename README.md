@@ -247,7 +247,10 @@ CPU flag the host lacks (`sha_ni`, `gfni`, `vaes`, ...) is not run natively.
 `rdi` and `rsi` (`movq`, `pclmulqdq`, `movq`, `pextrq`). `asm_text_nasm` reads it
 pinned by its SHA-256, X86WP's rules step through it, and
 `clmul64_meets_code` says that `rdx:rax` is `BitVec.clmul a b` under the System V
-contract, with the standard axioms only.
+contract, with the standard axioms only. `GrakenTests/Demo/VexSteps.lean` checks
+that `xrun` steps by itself through a routine of 21 VEX instructions on ymm
+(`tests/simd/vex/vexmix.asm`: broadcasts, lane arithmetic, permutes, shifts,
+blends, VPCLMULQDQ, VAES, `vptest`, `vzeroupper`, ...).
 
 Not in S1: SSE4.2's string instructions, floating point, FMA, F16C, AVX-512 (the
 EVEX encodings; the VEX forms take the registers 0 to 15), AMX and the gathers.
