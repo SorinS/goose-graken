@@ -1,3 +1,6 @@
+-- Changed by Graken (Apache License 2.0, section 4(b); see NOTICE): the mandatory prefixes 66, F2 and F3, the
+-- opcode maps 0F 38 and 0F 3A, VEX, and the rows of AES, PCLMULQDQ, SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT,
+-- ADX, BMI1 and BMI2, after Doppio's rows.
 module
 
 public import Kraken.X64.Syntax
@@ -71,6 +74,9 @@ inductive Decoded where
 structure Prefixes where
   /-- The operand-size prefix `66` is there. -/
   opsize : Bool
+  /-- (Graken) The prefix `F2` (`0xF2`) or `F3` (`0xF3`), or neither (`0`). Only a row that takes it as its
+  mandatory prefix reads it; before any other row it is refused. -/
+  rep : Nat
   /-- A REX prefix `40..4F` is there. -/
   rex : Bool
   /-- REX.W: the operation is 64 bits wide. -/
@@ -324,21 +330,210 @@ def row0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   | 0xBD => (modrm p bs).bind fun (r, m, rest) => ok (.bsr (reg p v r) (rmAt p v m)) rest
   | _ => none
 
+/-! ## Graken: vector registers, the maps 0F 38 and 0F 3A, VEX
+
+The rows below are Graken's. Each reads its own prefixes: the mandatory prefix of an SSE row (`66`, `F2` or
+`F3`, which is then not an operand-size or repeat prefix), REX.W where it picks a 64-bit form and nowhere
+else, and VEX's fields. A row that does not find the prefixes it asks for gives `none`. -/
+
+/-- The vector registers by their number in an encoding (ModRM.reg with REX.R, ModRM.rm with REX.B, VEX.vvvv). -/
+def regMm : Nat → RegMm
+  | 0 => .mm0 | 1 => .mm1 | 2 => .mm2 | 3 => .mm3 | 4 => .mm4 | 5 => .mm5 | 6 => .mm6 | 7 => .mm7
+  | 8 => .mm8 | 9 => .mm9 | 10 => .mm10 | 11 => .mm11 | 12 => .mm12 | 13 => .mm13 | 14 => .mm14 | _ => .mm15
+
+/-- The vector register number `n` at the width `w` (xmm or ymm). -/
+def avxReg : (w : AvxWidth) → Nat → AvxReg w
+  | .W128, n => .xmm (regMm n)
+  | .W256, n => .ymm (regMm n)
+  | .W512, n => .zmm (regMm n)
+
+/-- The r/m operand as a vector register or memory, at the width `w`. -/
+def xrm (w : AvxWidth) : RM → AvxRegOrMem w
+  | .reg n => .avx (avxReg w n)
+  | .mem a => .mem a
+
+/-- The vector instruction `op` of the width `w`, in 64-bit mode. -/
+def okA {w : AvxWidth} (op : AvxOperation w) (rest : List Nat) : Out :=
+  some (.instr (.avx .W64 w op), rest)
+
+/-- An immediate byte, as the number `0..255` (Kraken's semantics reads the low byte of a vector instruction's
+immediate). -/
+def imm8 (bs : List Nat) : Option (ConstExpr × List Nat) := imm 1 .W8 bs
+
+/-- A legacy SSE row with the mandatory prefix `66` and no other: no `F2`/`F3`, no REX.W. -/
+def Prefixes.sse66 (p : Prefixes) : Bool := p.opsize && p.rep == 0 && !p.w
+
+/-- A legacy SSE row with no mandatory prefix: no `66`, `F2`, `F3`, no REX.W. -/
+def Prefixes.sseNP (p : Prefixes) : Bool := !p.opsize && p.rep == 0 && !p.w
+
+/-- The width of an operation whose `66` is a mandatory prefix (`adcx`): 64 bits with REX.W, else 32. -/
+def Prefixes.width32 (p : Prefixes) : Width := if p.w then .W64 else .W32
+
+/-- An SSE instruction `op xmm1, xmm2/m128` (`xmm1` the register field), if `ok`. -/
+def sseRM (ok : Bool) (mk : AvxDst .W128 → AvxRegOrMem .W128 → AvxOperation .W128) (p : Prefixes)
+    (bs : List Nat) : Out :=
+  if ok then (modrm p bs).bind fun (r, m, rest) => okA (mk (.avx (avxReg .W128 r)) (xrm .W128 m)) rest
+  else none
+
+/-- An SSE instruction `op xmm1, xmm2/m128, imm8`, if `ok`. -/
+def sseRMI (ok : Bool) (mk : AvxDst .W128 → AvxRegOrMem .W128 → ConstExpr → AvxOperation .W128)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  if ok then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    okA (mk (.avx (avxReg .W128 r)) (xrm .W128 m) i) rest
+  else none
+
+/-- **The map `0F 3A`** (Graken). -/
+def row0F3A (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  match op with
+  -- 66 0F 3A 44 /r ib  pclmulqdq xmm1, xmm2/m128, imm8
+  | 0x44 => sseRMI p.sse66 .pclmulqdq p bs
+  -- NP 0F 3A CC /r ib  sha1rnds4 xmm1, xmm2/m128, imm8
+  | 0xCC => sseRMI p.sseNP (fun d s i => .sha1rnds4 d s i) p bs
+  -- 66 0F 3A CE /r ib  gf2p8affineqb        66 0F 3A CF /r ib  gf2p8affineinvqb
+  | 0xCE => sseRMI p.sse66 .gf2p8affineqb p bs
+  | 0xCF => sseRMI p.sse66 .gf2p8affineinvqb p bs
+  -- 66 0F 3A DF /r ib  aeskeygenassist xmm1, xmm2/m128, imm8
+  | 0xDF => sseRMI p.sse66 .aeskeygenassist p bs
+  | _ => none
+
+/-- **The map `0F 38`** (Graken). -/
+def row0F38 (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  match op with
+  -- NP 0F 38 C8..CD  sha1nexte, sha1msg1, sha1msg2, sha256rnds2 (xmm0 implied), sha256msg1, sha256msg2
+  | 0xC8 => sseRM p.sseNP (fun d s => .sha1nexte d s) p bs
+  | 0xC9 => sseRM p.sseNP (fun d s => .sha1msg1 d s) p bs
+  | 0xCA => sseRM p.sseNP (fun d s => .sha1msg2 d s) p bs
+  | 0xCB => sseRM p.sseNP (fun d s => .sha256rnds2 d s) p bs
+  | 0xCC => sseRM p.sseNP (fun d s => .sha256msg1 d s) p bs
+  | 0xCD => sseRM p.sseNP (fun d s => .sha256msg2 d s) p bs
+  -- 66 0F 38 CF /r  gf2p8mulb
+  | 0xCF => sseRM p.sse66 .gf2p8mulb p bs
+  -- 66 0F 38 DB..DF  aesimc, aesenc, aesenclast, aesdec, aesdeclast
+  | 0xDB => sseRM p.sse66 .aesimc p bs
+  | 0xDC => sseRM p.sse66 .aesenc p bs
+  | 0xDD => sseRM p.sse66 .aesenclast p bs
+  | 0xDE => sseRM p.sse66 .aesdec p bs
+  | 0xDF => sseRM p.sse66 .aesdeclast p bs
+  -- F2 0F 38 F0 /r  crc32 r32, r/m8 (r64 with REX.W)
+  | 0xF0 => if !p.opsize && p.rep == 0xF2 then (modrm p bs).bind fun (r, m, rest) =>
+      ok (w := p.width32) (.crc32 (reg p p.width32 r) (rmAt p .W8 m)) rest else none
+  -- F2 0F 38 F1 /r  crc32 r32, r/m16 (with 66), r/m32; crc32 r64, r/m64 (REX.W)
+  | 0xF1 => if p.rep == 0xF2 && !(p.opsize && p.w) then (modrm p bs).bind fun (r, m, rest) =>
+      ok (w := p.width32) (.crc32 (reg p p.width32 r) (rmAt p p.width m)) rest else none
+  -- 66 0F 38 F6 /r  adcx r32, r/m32 (r64 with REX.W)        F3 0F 38 F6 /r  adox
+  | 0xF6 =>
+    if p.opsize && p.rep == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      ok (.adcx (reg p p.width32 r) (rmAt p p.width32 m)) rest
+    else if !p.opsize && p.rep == 0xF3 then (modrm p bs).bind fun (r, m, rest) =>
+      ok (.adox (reg p p.width32 r) (rmAt p p.width32 m)) rest
+    else none
+  | _ => none
+
+/-- **The rows of the map `0F` that have a mandatory prefix** (Graken): tried before Doppio's rows of `0F`. -/
+def sse0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  let v := p.width
+  match op with
+  -- F3 0F B8 /r  popcnt        F3 0F BC /r  tzcnt        F3 0F BD /r  lzcnt  (16 bits with 66)
+  | 0xB8 => if p.rep == 0xF3 then (modrm p bs).bind fun (r, m, rest) => ok (.popcnt (reg p v r) (rmAt p v m)) rest
+      else none
+  | 0xBC => if p.rep == 0xF3 then (modrm p bs).bind fun (r, m, rest) => ok (.tzcnt (reg p v r) (rmAt p v m)) rest
+      else none
+  | 0xBD => if p.rep == 0xF3 then (modrm p bs).bind fun (r, m, rest) => ok (.lzcnt (reg p v r) (rmAt p v m)) rest
+      else none
+  | _ => none
+
+/-- **VEX** (Graken): the fields of a VEX prefix. `map` is 1 for `0F`, 2 for `0F 38`, 3 for `0F 3A`; `pp` is the
+implied prefix, 0 none, 1 `66`, 2 `F3`, 3 `F2`; `l` is VEX.L (256 bits when set); `v` is the register VEX.vvvv
+names (stored inverted). -/
+structure Vex where
+  map : Nat
+  pp : Nat
+  l : Bool
+  v : Nat
+
+/-- The bit-manipulation rows of VEX (BMI1, BMI2; VEX.L clear, VEX.W picks 64 bits over 32): the
+register field `r`, the register VEX.vvvv `x.v`, the r/m operand `m`. -/
+def vexBmi (x : Vex) (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  let v := p.width32
+  if x.l then none else
+  (modrm p bs).bind fun (r, m, rest) =>
+  let gr := reg p v r
+  let gv := reg p v x.v
+  let rm := rmAt p v m
+  match x.map, x.pp, op with
+  -- VEX.0F38 F2  andn r, vvvv, r/m        VEX.0F38 F3 /1 /2 /3  blsr, blsmsk, blsi vvvv, r/m
+  | 2, 0, 0xF2 => ok (.andn gr gv rm) rest
+  | 2, 0, 0xF3 =>
+    match r % 8 with
+    | 1 => ok (.blsr gv rm) rest
+    | 2 => ok (.blsmsk gv rm) rest
+    | 3 => ok (.blsi gv rm) rest
+    | _ => none
+  -- VEX.0F38 F5  bzhi r, r/m, vvvv        VEX.0F38 F7  bextr r, r/m, vvvv
+  | 2, 0, 0xF5 => ok (.bzhi gr rm gv) rest
+  | 2, 0, 0xF7 => ok (.bextr gr rm gv) rest
+  -- VEX.F2.0F38 F5  pdep r, vvvv, r/m      VEX.F3.0F38 F5  pext r, vvvv, r/m
+  | 2, 3, 0xF5 => ok (.pdep gr gv rm) rest
+  | 2, 2, 0xF5 => ok (.pext gr gv rm) rest
+  -- VEX.F2.0F38 F6  mulx r (high), vvvv (low), r/m
+  | 2, 3, 0xF6 => ok (.mulx gr gv rm) rest
+  -- VEX.66.0F38 F7  shlx r, r/m, vvvv      VEX.F3.0F38 F7  sarx      VEX.F2.0F38 F7  shrx
+  | 2, 1, 0xF7 => ok (.shlx gr rm gv) rest
+  | 2, 2, 0xF7 => ok (.sarx gr rm gv) rest
+  | 2, 3, 0xF7 => ok (.shrx gr rm gv) rest
+  -- VEX.F2.0F3A F0 ib  rorx r, r/m, imm8 (VEX.vvvv unused: 1111b)
+  | 3, 3, 0xF0 => if x.v = 0 then (imm 1 .W8 rest).bind fun (i, rest) => ok (.rorx gr rm i) rest else none
+  | _, _, _ => none
+
+/-- The rows of VEX (Graken). -/
+def vexRow (x : Vex) (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  vexBmi x p op bs
+
+/-- A VEX prefix (`C5` and one byte, or `C4` and two bytes) and the instruction after it (Graken). The register
+fields R, X, B (stored inverted) and W go into a `Prefixes` value (as REX would), with `rex` set. -/
+def vex (c : Nat) (bs : List Nat) : Out :=
+  let mk (r x b w : Bool) (map : Nat) (v : Nat) : Vex × Prefixes :=
+    ({ map, pp := v % 4, l := v / 4 % 2 = 1, v := 15 - v / 8 % 16 },
+     ⟨false, 0, true, w, if r then 0 else 8, if x then 0 else 8, if b then 0 else 8⟩)
+  if c = 0xC5 then
+    match bs with
+    | b1 :: op :: rest =>
+      let (x, p) := mk (b1 / 128 = 1) true true false 1 b1
+      vexRow x p op rest
+    | _ => none
+  else
+    match bs with
+    | b1 :: b2 :: op :: rest =>
+      let (x, p) := mk (b1 / 128 = 1) (b1 / 64 % 2 = 1) (b1 / 32 % 2 = 1) (b2 / 128 = 1) (b1 % 32) b2
+      vexRow x p op rest
+    | _ => none
+
 /-- The operation is 16 bits wide. -/
 def Decoded.wide16 : Decoded → Bool
   | .instr (.regular _ .W16 _) => true
   | _ => false
 
-/-- The prefixes at the front of `bs`, in the order `66`, REX, and the bytes after them. -/
+/-- (Graken) The prefixes `66`, `F2` and `F3` at the front of `bs`, in any order, `66` at most once and one of
+`F2`, `F3` at most once (`n` bytes at most): whether `66` is there, which of `F2` and `F3` is (`0` for
+neither), and the bytes after them. A second `66`, or `F2` after `F3`, is left in front of the opcode, which no
+row reads. -/
+def legacyPrefixes : Nat → Bool → Nat → List Nat → Bool × Nat × List Nat
+  | n + 1, o, r, b :: bs =>
+    if b = 0x66 ∧ o = false then legacyPrefixes n true r bs
+    else if (b = 0xF2 ∨ b = 0xF3) ∧ r = 0 then legacyPrefixes n o b bs
+    else (o, r, b :: bs)
+  | _, o, r, bs => (o, r, bs)
+
+/-- The prefixes at the front of `bs`, in the order `66`, `F2` or `F3` (in either order, Graken), REX, and the
+bytes after them. -/
 def prefixes (bs : List Nat) : Prefixes × List Nat :=
-  let (opsize, bs) := match bs with
-    | 0x66 :: rest => (true, rest)
-    | bs => (false, bs)
+  let (opsize, rep, bs) := legacyPrefixes 2 false 0 bs
   match bs with
   | b :: rest =>
-    if 0x40 ≤ b ∧ b < 0x50 then (⟨opsize, true, b / 8 % 2 = 1, b / 4 % 2 * 8, b / 2 % 2 * 8, b % 2 * 8⟩, rest)
-    else (⟨opsize, false, false, 0, 0, 0⟩, bs)
-  | [] => (⟨opsize, false, false, 0, 0, 0⟩, bs)
+    if 0x40 ≤ b ∧ b < 0x50 then
+      (⟨opsize, rep, true, b / 8 % 2 = 1, b / 4 % 2 * 8, b / 2 % 2 * 8, b % 2 * 8⟩, rest)
+    else (⟨opsize, rep, false, false, 0, 0, 0⟩, bs)
+  | [] => (⟨opsize, rep, false, false, 0, 0, 0⟩, bs)
 
 /-- **The instruction at the front of the bytes `bs` and its length in bytes**, or `none` when the bytes do not
 start with an instruction of the table. The prefix `66` is read only before an operation that it makes 16 bits wide
@@ -347,23 +542,32 @@ the rows have taken; the last test says that it is at least one. No row fails it
 written out so that the length is positive by the definition alone (`decode_pos`). -/
 def decode (bs : List Nat) : Option (Decoded × Nat) :=
   let (p, body) := prefixes bs
-  let out := match body with
+  -- (Graken) each answer says whether its row read the prefixes itself (`true`: Graken's rows, which take
+  -- `66`, `F2` or `F3` as a mandatory prefix), or not (`false`: Doppio's rows, under Doppio's test of `66`)
+  let out : Option ((Decoded × List Nat) × Bool) := match body with
     | [] => none
     | op :: rest =>
-      if op = 0x0F then
+      if op = 0xC4 ∨ op = 0xC5 then
+        if p.opsize ∨ p.rep ≠ 0 ∨ p.rex then none else (vex op rest).map (·, true)
+      else if op = 0x0F then
         match rest with
         | [] => none
-        | op :: rest => row0F p op rest
-      else row p op rest
-  out.bind fun (d, rest) =>
-    if p.opsize ∧ ¬ d.wide16 then none
+        | 0x38 :: op :: rest => (row0F38 p op rest).map (·, true)
+        | 0x3A :: op :: rest => (row0F3A p op rest).map (·, true)
+        | op :: rest =>
+          match sse0F p op rest with
+          | some d => some (d, true)
+          | none => (row0F p op rest).map (·, false)
+      else (row p op rest).map (·, false)
+  out.bind fun ((d, rest), own) =>
+    if ¬ own ∧ (p.opsize ∧ ¬ d.wide16 ∨ p.rep ≠ 0) then none
     else if rest.length < bs.length then some (d, bs.length - rest.length) else none
 
 /-- An instruction that `decode` reads takes at least one byte and no more than the bytes given. -/
 theorem decode_pos {bs : List Nat} {d : Decoded} {n : Nat} (h : decode bs = some (d, n)) : 0 < n ∧ n ≤ bs.length := by
   unfold decode at h
   simp only [Option.bind_eq_some_iff] at h
-  obtain ⟨⟨d', rest⟩, -, h⟩ := h
+  obtain ⟨⟨⟨d', rest⟩, own⟩, -, h⟩ := h
   dsimp only at h
   split at h
   · exact nomatch h

@@ -9,6 +9,10 @@ meta import Kraken.Mem
 public import Kraken.BitVec
 meta import Kraken.BitVec
 public import Kraken.X64.Sha256
+public import Kraken.X64.Sha1
+public import Kraken.X64.Aes
+public import Kraken.X64.Gfni
+public import Kraken.X64.Bits
 public import Kraken.X64.Syntax
 meta import Kraken.X64.Syntax
 public import Kraken.X64.SIMD
@@ -839,6 +843,53 @@ set_option maxHeartbeats 1000000
     let count := (s.regs.get cnt).toNat &&& (match w with | .W64 => 0x3f | _ => 0x1f)
     let v := a.sshiftRight count
     next (s.setReg dst v))
+  -- BMI1 and BMI2: "AF and PF are undefined" (and SF for `bextr`); the other flags as the SDM says.
+  | .andn dst src1 src2 =>
+    src2.interp s p (fun b s =>
+    let v := ~~~(s.regs.get src1) &&& b
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := v == 0, sf := v.msb, cf := false, of := false } }))
+  | .bextr dst src ctl =>
+    src.interp s p (fun a s =>
+    let c := s.regs.get ctl
+    let start := (c.extractLsb' 0 8).toNat
+    let len := (c.extractLsb' 8 8).toNat
+    -- "TEMP := ZERO_EXTEND_TO_512(SRC1); DEST := ZERO_EXTEND(TEMP[START+LEN-1:START])"
+    let v : w.type := BitVec.ofNat _ ((a.toNat >>> start) % 2 ^ len)
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := v == 0, cf := false, of := false } }))
+  | .blsi dst src =>
+    src.interp s p (fun a s =>
+    let v := (-a) &&& a
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := v == 0, sf := v.msb, cf := a != 0, of := false } }))
+  | .blsmsk dst src =>
+    src.interp s p (fun a s =>
+    let v := (a - 1) ^^^ a
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := false, sf := v.msb, cf := a == 0, of := false } }))
+  | .blsr dst src =>
+    src.interp s p (fun a s =>
+    let v := (a - 1) &&& a
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := v == 0, sf := v.msb, cf := a == 0, of := false } }))
+  | .bzhi dst src idx =>
+    src.interp s p (fun a s =>
+    let n := ((s.regs.get idx).extractLsb' 0 8).toNat
+    let v : w.type := if n < w.bits then BitVec.ofNat _ (a.toNat % 2 ^ n) else a
+    undefined (fun (status : StatusFlags) =>
+    next { (s.setReg dst v) with status := { status with zf := v == 0, sf := v.msb, cf := decide (w.bits ≤ n), of := false } }))
+  | .pdep dst src mask =>
+    mask.interp s p (fun m s =>
+    next (s.setReg dst ((s.regs.get src).pdep m)))
+  | .pext dst src mask =>
+    mask.interp s p (fun m s =>
+    next (s.setReg dst ((s.regs.get src).pext m)))
+  -- The CRC is the low dword of the destination; a 64-bit destination gets the new CRC zero-extended.
+  | .crc32 dst src =>
+    src.interp s p (fun x s =>
+    let crc := (s.regs.get dst).setWidth 32
+    next (s.setReg dst ((crc32c crc x).setWidth _)))
   | .jcc cc l =>
     if cc.interp s.status
     then jmp (label! l) s
@@ -1048,6 +1099,64 @@ match i with
     src2.interp s p (fun b s =>
     src1.interp s p (fun a s =>
       s.setAvx dst (a.permute2Halves b ((imm.interp! p).toBitVec.take 8)) p next))
+  -- The first source is the destination (`SRC1` in the SDM), the second the source (`SRC2`).
+  | .pclmulqdq dst src imm =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.clmulQwords b ((imm.interp! p).toBitVec.take 8)) p next))
+  -- The state is the destination (`SRC1`), the round key the source (`SRC2`).
+  | .aesenc dst src =>
+    src.interp s p (checkAlign := true) (fun k s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.blocks Aes.encRound a k) p next))
+  | .aesenclast dst src =>
+    src.interp s p (checkAlign := true) (fun k s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.blocks Aes.encLast a k) p next))
+  | .aesdec dst src =>
+    src.interp s p (checkAlign := true) (fun k s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.blocks Aes.decRound a k) p next))
+  | .aesdeclast dst src =>
+    src.interp s p (checkAlign := true) (fun k s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.blocks Aes.decLast a k) p next))
+  | .aesimc dst src =>
+    src.interp s p (checkAlign := true) (fun a s =>
+      s.setAvxLegacy dst (BitVec.blocks1 Aes.invMixColumns a) p next)
+  | .aeskeygenassist dst src imm =>
+    src.interp s p (checkAlign := true) (fun a s =>
+      let rcon := (imm.interp! p).toBitVec.take 8
+      s.setAvxLegacy dst (BitVec.blocks1 (Aes.keygenAssist · rcon) a) p next)
+  | .sha1rnds4 dst src imm =>
+    src.interp s p (checkAlign := true) (fun wv s =>
+    dst.interp s p (fun abcd s =>
+      s.setAvxLegacy dst (Sha1.rnds4 abcd wv ((imm.interp! p).toBitVec.take 8)) p next))
+  | .sha1nexte dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (Sha1.nexte a b) p next))
+  | .sha1msg1 dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (Sha1.msg1 a b) p next))
+  | .sha1msg2 dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (Sha1.msg2 a b) p next))
+  -- The bytes are the destination's (`SRC1`), the matrices or the other factors the source's (`SRC2`).
+  | .gf2p8mulb dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.gf2p8mul b) p next))
+  | .gf2p8affineqb dst src imm =>
+    src.interp s p (checkAlign := true) (fun m s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.gf2p8affine m ((imm.interp! p).toBitVec.take 8) false) p next))
+  | .gf2p8affineinvqb dst src imm =>
+    src.interp s p (checkAlign := true) (fun m s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.gf2p8affine m ((imm.interp! p).toBitVec.take 8) true) p next))
 
 @[kstep]
 def Instr.interp [Labels]

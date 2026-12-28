@@ -20,8 +20,8 @@ the decoder's instruction must be the reader's, with
   `0..2^width-1`, Kraken's parser and the reader the number as written; Kraken reads the low bits only).
 
 Data words are compared with their bytes. A line the decoder has no row for is counted, by mnemonic: the
-decoder reads only the opcode rows of Doppio's own program (no SSE, VEX or EVEX, no rotates, `bt`, string
-instructions, ...). The lines marked `divergent:` in a fixture are those whose instruction nasm writes
+decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
+no others (no EVEX, no rotates, `bt`, string instructions, ...). The lines marked `divergent:` in a fixture are those whose instruction nasm writes
 otherwise than the text says; each must differ from the decoder's reading, and all others must not.
 -/
 
@@ -178,8 +178,8 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 474 instructions read as the decoder reads nasm's bytes
- not in the decoder's table: 510 lines: adcx ×4, adox ×4, bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, cld, dec ×2, div, idiv ×7, imul ×8, inc ×2, jrcxz, mov, movaps ×3, movdqa ×3, movdqu ×3, movsb, movsd, movsq, movsw, movsx ×10, movups ×3, mul ×2, mulx ×4, neg ×2, nop, not ×2, paddb ×2, paddd ×2, paddq ×2, paddw ×2, pand ×2, pandn ×2, pop, popcnt ×6, por ×2, pshufd ×2, pslld ×3, psllq ×3, psllw ×3, psrld ×3, psrlq ×3, psrlw ×3, punpckhbw ×2, punpckhdq ×2, punpckhqdq ×2, punpckhwd ×2, punpcklbw ×2, punpckldq ×2, punpcklqdq ×2, punpcklwd ×2, push, pxor ×2, rcl ×24, rcr ×24, rep ×8, rol ×24, ror ×24, rorx ×4, sar ×6, sarx ×4, shl ×6, shld ×12, shlx ×4, shr ×6, shrd ×12, shrx ×4, std, stosb, stosd, stosq, stosw, tzcnt ×6, vmovaps ×6, vmovd ×4, vmovdqa ×6, vmovdqu ×6, vmovq ×5, vmovups ×6, vpaddb ×4, vpaddd ×4, vpaddq ×4, vpaddw ×4, vpand ×4, vpandn ×4, vperm2i128 ×2, vpermi2b ×4, vpermi2w ×4, vpor ×4, vprorq ×4, vpslld ×6, vpsllq ×6, vpsllw ×6, vpsrld ×8, vpsrlq ×6, vpsrlw ×6, vpunpckhbw ×4, vpunpckhdq ×4, vpunpckhqdq ×4, vpunpckhwd ×4, vpunpcklbw ×4, vpunpckldq ×4, vpunpcklqdq ×4, vpunpcklwd ×4, vpxor ×4, vzeroupper, xchg ×5
+info: forms: 590 instructions read as the decoder reads nasm's bytes
+ not in the decoder's table: 470 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, cld, dec ×2, div, idiv ×7, imul ×8, inc ×2, jrcxz, mov, movaps ×3, movdqa ×3, movdqu ×3, movsb, movsd, movsq, movsw, movsx ×10, movups ×3, mul ×2, neg ×2, nop, not ×2, paddb ×2, paddd ×2, paddq ×2, paddw ×2, pand ×2, pandn ×2, pop, por ×2, pshufd ×2, pslld ×3, psllq ×3, psllw ×3, psrld ×3, psrlq ×3, psrlw ×3, punpckhbw ×2, punpckhdq ×2, punpckhqdq ×2, punpckhwd ×2, punpcklbw ×2, punpckldq ×2, punpcklqdq ×2, punpcklwd ×2, push, pxor ×2, rcl ×24, rcr ×24, rep ×8, rol ×24, ror ×24, sar ×6, shl ×6, shld ×12, shr ×6, shrd ×12, std, stosb, stosd, stosq, stosw, vmovaps ×6, vmovd ×4, vmovdqa ×6, vmovdqu ×6, vmovq ×5, vmovups ×6, vpaddb ×4, vpaddd ×4, vpaddq ×4, vpaddw ×4, vpand ×4, vpandn ×4, vperm2i128 ×2, vpermi2b ×4, vpermi2w ×4, vpor ×4, vprorq ×4, vpslld ×6, vpsllq ×6, vpsllw ×6, vpsrld ×8, vpsrlq ×6, vpsrlw ×6, vpunpckhbw ×4, vpunpckhdq ×4, vpunpckhqdq ×4, vpunpckhwd ×4, vpunpcklbw ×4, vpunpckldq ×4, vpunpcklqdq ×4, vpunpcklwd ×4, vpxor ×4, vzeroupper, xchg ×5
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")

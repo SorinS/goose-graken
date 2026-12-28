@@ -630,6 +630,12 @@ default rel
     tzcnt ebx, dword [rdi+rsi*4+8]
     tzcnt rbx, rax
     tzcnt rbx, qword [rdi+rsi*4+8]
+    lzcnt bx, ax
+    lzcnt bx, word [rdi+rsi*4+8]
+    lzcnt ebx, eax
+    lzcnt ebx, dword [rdi+rsi*4+8]
+    lzcnt rbx, rax
+    lzcnt rbx, qword [rdi+rsi*4+8]
     popcnt bx, ax
     popcnt bx, word [rdi+rsi*4+8]
     popcnt ebx, eax
@@ -773,6 +779,16 @@ default rel
     paddd xmm2, xmm1
     paddd xmm2, oword [rdi+rsi*4+8]
     vzeroupper
+    crc32 ebx, al
+    crc32 ebx, byte [rdi+rsi*4+8]
+    crc32 rbx, al
+    crc32 rbx, byte [rdi+rsi*4+8]
+    crc32 ebx, ax
+    crc32 ebx, word [rdi+rsi*4+8]
+    crc32 ebx, eax
+    crc32 ebx, dword [rdi+rsi*4+8]
+    crc32 rbx, rax
+    crc32 rbx, qword [rdi+rsi*4+8]
     prefetcht0 byte [rdi+rsi*4+8]
     vmovd xmm2, eax
     vmovd xmm2, dword [rdi+rsi*4+8]
@@ -986,5 +1002,65 @@ default rel
     vpermi2w ymm3, ymm2, yword [rdi+rsi*4+8]
     vperm2i128 ymm4, ymm3, ymm2, 1
     vperm2i128 ymm4, ymm3, yword [rdi+rsi*4+8], 1
+    pclmulqdq xmm3, xmm2, 1
+    pclmulqdq xmm3, oword [rdi+rsi*4+8], 1
+    aesenc xmm2, xmm1
+    aesenc xmm2, oword [rdi+rsi*4+8]
+    aesenclast xmm2, xmm1
+    aesenclast xmm2, oword [rdi+rsi*4+8]
+    aesdec xmm2, xmm1
+    aesdec xmm2, oword [rdi+rsi*4+8]
+    aesdeclast xmm2, xmm1
+    aesdeclast xmm2, oword [rdi+rsi*4+8]
+    aesimc xmm2, xmm1
+    aesimc xmm2, oword [rdi+rsi*4+8]
+    aeskeygenassist xmm3, xmm2, 1
+    aeskeygenassist xmm3, oword [rdi+rsi*4+8], 1
+    sha1rnds4 xmm3, xmm2, 1
+    sha1rnds4 xmm3, oword [rdi+rsi*4+8], 1
+    sha1nexte xmm2, xmm1
+    sha1nexte xmm2, oword [rdi+rsi*4+8]
+    sha1msg1 xmm2, xmm1
+    sha1msg1 xmm2, oword [rdi+rsi*4+8]
+    sha1msg2 xmm2, xmm1
+    sha1msg2 xmm2, oword [rdi+rsi*4+8]
+    gf2p8mulb xmm2, xmm1
+    gf2p8mulb xmm2, oword [rdi+rsi*4+8]
+    gf2p8affineqb xmm3, xmm2, 1
+    gf2p8affineqb xmm3, oword [rdi+rsi*4+8], 1
+    gf2p8affineinvqb xmm3, xmm2, 1
+    gf2p8affineinvqb xmm3, oword [rdi+rsi*4+8], 1
+    andn edx, ebx, eax
+    andn edx, ebx, dword [rdi+rsi*4+8]
+    andn rdx, rbx, rax
+    andn rdx, rbx, qword [rdi+rsi*4+8]
+    bextr edx, ebx, eax
+    bextr edx, dword [rdi+rsi*4+8], eax
+    bextr rdx, rbx, rax
+    bextr rdx, qword [rdi+rsi*4+8], rax
+    blsi ebx, eax
+    blsi ebx, dword [rdi+rsi*4+8]
+    blsi rbx, rax
+    blsi rbx, qword [rdi+rsi*4+8]
+    blsmsk ebx, eax
+    blsmsk ebx, dword [rdi+rsi*4+8]
+    blsmsk rbx, rax
+    blsmsk rbx, qword [rdi+rsi*4+8]
+    blsr ebx, eax
+    blsr ebx, dword [rdi+rsi*4+8]
+    blsr rbx, rax
+    blsr rbx, qword [rdi+rsi*4+8]
+    bzhi edx, ebx, eax
+    bzhi edx, dword [rdi+rsi*4+8], eax
+    bzhi rdx, rbx, rax
+    bzhi rdx, qword [rdi+rsi*4+8], rax
+    pdep edx, ebx, eax
+    pdep edx, ebx, dword [rdi+rsi*4+8]
+    pdep rdx, rbx, rax
+    pdep rdx, rbx, qword [rdi+rsi*4+8]
+    pext edx, ebx, eax
+    pext edx, ebx, dword [rdi+rsi*4+8]
+    pext rdx, rbx, rax
+    pext rdx, rbx, qword [rdi+rsi*4+8]
     jrcxz L
 L:

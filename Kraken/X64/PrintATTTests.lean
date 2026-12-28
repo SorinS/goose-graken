@@ -120,6 +120,10 @@ def corpus : List String := [
   "vpunpcklqdq 32(%rsp), %ymm9, %ymm10", "vpunpckhbw %zmm1, %zmm2, %zmm3", "vpunpckhwd %ymm4, %ymm5, %ymm6",
   "vpunpckhdq (%rax), %xmm7, %xmm8", "vpunpckhqdq %ymm9, %ymm10, %ymm11",
   "vperm2i128 $0x20, %ymm1, %ymm2, %ymm3", "vperm2i128 $0x31, (%rax), %ymm4, %ymm5",
+  -- carry-less multiplication
+  "pclmulqdq $0x11, %xmm1, %xmm2", "pclmulqdq $0, (%rax), %xmm3",
+  -- AES, SHA-1, GFNI, BMI1, BMI2, CRC32
+  "aesenc %xmm1, %xmm2", "aesenclast (%rax), %xmm3", "aesdec %xmm4, %xmm5", "aesdeclast 16(%rsp), %xmm6", "aesimc %xmm7, %xmm8", "aeskeygenassist $1, %xmm9, %xmm10", "sha1rnds4 $3, %xmm1, %xmm2", "sha1nexte (%rax), %xmm3", "sha1msg1 %xmm4, %xmm5", "sha1msg2 %xmm6, %xmm7", "gf2p8mulb %xmm1, %xmm2", "gf2p8affineqb $0x63, (%rax), %xmm3", "gf2p8affineinvqb $0, %xmm4, %xmm5", "andn %rcx, %rbx, %rax", "andnl (%rsp), %ebx, %eax", "bextr %rcx, %rbx, %rax", "bextrl %ecx, (%rsp), %eax", "blsi %rcx, %rax", "blsmskl (%rsp), %eax", "blsr %ecx, %eax", "bzhi %rcx, %rbx, %rax", "pdep %rcx, %rbx, %rax", "pextq (%rsp), %rbx, %rax", "crc32b %al, %ecx", "crc32w (%rsp), %ecx", "crc32l %eax, %ecx", "crc32q %rax, %rcx", "crc32b (%rax), %rcx", "crc32 %dl, %eax",
   -- data words: a label, a difference of labels, a literal
   ".short sym", "a:\nb:\n  .short b - a", ".short 7",
   ".long sym", "a:\nb:\n  .long b-a", ".long -1",

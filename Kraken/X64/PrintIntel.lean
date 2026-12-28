@@ -206,6 +206,15 @@ def Operation.toStr {w} (op : Operation w) (addr_w : Width := .W64) : String := 
   | .shlx dst src cnt => s!"shlx {dst}, {src.toStr addr_w}, {cnt}"
   | .shrx dst src cnt => s!"shrx {dst}, {src.toStr addr_w}, {cnt}"
   | .sarx dst src cnt => s!"sarx {dst}, {src.toStr addr_w}, {cnt}"
+  | .andn dst a src => s!"andn {dst}, {a}, {src.toStr addr_w}"
+  | .bextr dst src ctl => s!"bextr {dst}, {src.toStr addr_w}, {ctl}"
+  | .blsi dst src => s!"blsi {dst}, {src.toStr addr_w}"
+  | .blsmsk dst src => s!"blsmsk {dst}, {src.toStr addr_w}"
+  | .blsr dst src => s!"blsr {dst}, {src.toStr addr_w}"
+  | .bzhi dst src idx => s!"bzhi {dst}, {src.toStr addr_w}, {idx}"
+  | .pdep dst a mask => s!"pdep {dst}, {a}, {mask.toStr addr_w}"
+  | .pext dst a mask => s!"pext {dst}, {a}, {mask.toStr addr_w}"
+  | .crc32 dst src => s!"crc32 {dst}, {src.toStr addr_w}"
   | .cld => "cld"
   | .std => "std"
   | .jcc cc l => s!"j{cc} {l}"
@@ -286,6 +295,23 @@ def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : Stri
     s!"vpunpckh{unpackSuffix n} {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}"
   | .vperm2i128 dst a b imm =>
     s!"vperm2i128 {dst.toStr addr_w}, {a.toStr addr_w}, {b.toStr addr_w}, {imm.toImmStr}"
+  | .pclmulqdq dst src imm => s!"pclmulqdq {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .aesenc dst src => s!"aesenc {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .aesenclast dst src => s!"aesenclast {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .aesdec dst src => s!"aesdec {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .aesdeclast dst src => s!"aesdeclast {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .aesimc dst src => s!"aesimc {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .aeskeygenassist dst src imm =>
+    s!"aeskeygenassist {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .sha1rnds4 dst src imm => s!"sha1rnds4 {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .sha1nexte dst src => s!"sha1nexte {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .sha1msg1 dst src => s!"sha1msg1 {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .sha1msg2 dst src => s!"sha1msg2 {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .gf2p8mulb dst src => s!"gf2p8mulb {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .gf2p8affineqb dst src imm =>
+    s!"gf2p8affineqb {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .gf2p8affineinvqb dst src imm =>
+    s!"gf2p8affineinvqb {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
 instance {w} : ToString (Operation w) where toString op := op.toStr
 
 instance : ToString Instr where

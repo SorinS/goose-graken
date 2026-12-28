@@ -600,7 +600,17 @@ def elabRmRegOp : String → TermElabM Expr
   | "bsf"    => pure (mkConst ``Operation.bsf)
   | "bsr"    => pure (mkConst ``Operation.bsr)
   | "popcnt" => pure (mkConst ``Operation.popcnt)
+  | "blsi"   => pure (mkConst ``Operation.blsi)
+  | "blsmsk" => pure (mkConst ``Operation.blsmsk)
+  | "blsr"   => pure (mkConst ``Operation.blsr)
   | stem     => throwError "invalid carry-chain or bit-scan mnemonic '{stem}'"
+
+/-- The `Operation` constructor for the stem of an `x64_rrm_op`. -/
+def elabRrmOp : String → TermElabM Expr
+  | "andn" => pure (mkConst ``Operation.andn)
+  | "pdep" => pure (mkConst ``Operation.pdep)
+  | "pext" => pure (mkConst ``Operation.pext)
+  | stem   => throwError "invalid bit manipulation mnemonic '{stem}'"
 
 /-- The `Operation` constructor for the stem of an `x64_unary_op`. -/
 def elabUnaryOp : String → TermElabM Expr
@@ -631,6 +641,15 @@ def elabAvxOp (stx : TSyntax `x64_avx_op) : X64ElabM Expr := withRef stx do
   | `(x64_avx_op| pxor)        => pure (mkConst ``AvxOperation.pxor)
   | `(x64_avx_op| sha256msg1)  => mkXmmOp ``AvxOperation.sha256msg1
   | `(x64_avx_op| sha256msg2)  => mkXmmOp ``AvxOperation.sha256msg2
+  | `(x64_avx_op| aesenc)      => pure (mkConst ``AvxOperation.aesenc)
+  | `(x64_avx_op| aesenclast)  => pure (mkConst ``AvxOperation.aesenclast)
+  | `(x64_avx_op| aesdec)      => pure (mkConst ``AvxOperation.aesdec)
+  | `(x64_avx_op| aesdeclast)  => pure (mkConst ``AvxOperation.aesdeclast)
+  | `(x64_avx_op| aesimc)      => pure (mkConst ``AvxOperation.aesimc)
+  | `(x64_avx_op| sha1nexte)   => mkXmmOp ``AvxOperation.sha1nexte
+  | `(x64_avx_op| sha1msg1)    => mkXmmOp ``AvxOperation.sha1msg1
+  | `(x64_avx_op| sha1msg2)    => mkXmmOp ``AvxOperation.sha1msg2
+  | `(x64_avx_op| gf2p8mulb)   => pure (mkConst ``AvxOperation.gf2p8mulb)
   | _ =>
     let (stem, sfx) ← splitSuffixed stx
     match stem, sfx with
@@ -652,14 +671,21 @@ def elabBmi2ShiftOp : String → TermElabM Expr
   | "shlx" => pure (mkConst ``Operation.shlx)
   | "shrx" => pure (mkConst ``Operation.shrx)
   | "sarx" => pure (mkConst ``Operation.sarx)
+  | "bextr" => pure (mkConst ``Operation.bextr)
+  | "bzhi" => pure (mkConst ``Operation.bzhi)
   | stem   => throwError "invalid BMI2 shift mnemonic '{stem}'"
 
 /-- The `AvxOperation` constructor of an `x64_avx_imm_op`. -/
-def elabAvxImmOp (stx : TSyntax `x64_avx_imm_op) : TermElabM Expr := withRef stx do
+def elabAvxImmOp (stx : TSyntax `x64_avx_imm_op) : X64ElabM Expr := withRef stx do
   match stx with
   | `(x64_avx_imm_op| pshufd)  => pure (mkConst ``AvxOperation.pshufd)
   | `(x64_avx_imm_op| palignr) => pure (mkConst ``AvxOperation.palignr)
   | `(x64_avx_imm_op| pblendw) => pure (mkConst ``AvxOperation.pblendw)
+  | `(x64_avx_imm_op| pclmulqdq) => pure (mkConst ``AvxOperation.pclmulqdq)
+  | `(x64_avx_imm_op| aeskeygenassist) => pure (mkConst ``AvxOperation.aeskeygenassist)
+  | `(x64_avx_imm_op| sha1rnds4) => mkXmmOp ``AvxOperation.sha1rnds4
+  | `(x64_avx_imm_op| gf2p8affineqb) => pure (mkConst ``AvxOperation.gf2p8affineqb)
+  | `(x64_avx_imm_op| gf2p8affineinvqb) => pure (mkConst ``AvxOperation.gf2p8affineinvqb)
   | _                          => throwError "invalid AVX immediate mnemonic"
 
 /-- Split a lane-suffixed packed mnemonic into its `(stem, laneWidth)` pair. The suffix of an unpack
@@ -844,6 +870,25 @@ def elabInstr (stx : TSyntax `x64_instr) : TermElabM Expr := withRef stx do
       let lo ← elabReg lo
       let hi ← elabReg hi
       mkAppWidth mk #[hi, lo, src]
+  | `(x64_instr| $op:x64_rrm_op $src2:x64_operand, $src1:x64_reg, $dst:x64_reg) =>
+    let (stem, width?) ← splitWidthSuffixed op
+    mkRegularInstr (width? := width?) do
+      let mk ← elabRrmOp stem
+      let src2 ← elabRegOrMemOperand src2
+      let src1 ← elabReg src1
+      let dst ← elabReg dst
+      mkAppWidth mk #[dst, src1, src2]
+  | `(x64_instr| $op:x64_crc32_op $src:x64_operand, $dst:x64_reg) =>
+    let wSrc? ← evalSuffixWidth? op
+    mkRegularInstr do
+      let dst ← elabReg dst
+      let (src, wSrc) ← withOperandWidth wSrc? (elabRegOrMemOperand src)
+      let some ws := evalWidth? wSrc
+        | throwErrorAt op "crc32 with a memory source needs a suffix (b, w, l or q) for the source width"
+      if let some wd := evalWidth? (← instantiateMVars (← getOperandWidth)) then
+        unless (wd == .W32 && ws != .W64) || (wd == .W64 && (ws == .W8 || ws == .W64)) do
+          throwErrorAt op "crc32 takes a source of 8, 16 or 32 bits into a 32-bit register, or of 8 or 64 bits into a 64-bit one"
+      mkAppWidth (mkConst ``Operation.crc32) #[toExpr ws, dst, src]
   | `(x64_instr| movsx $src:x64_reg, $dst:x64_reg) =>
     mkRegularInstr do
       let mk := mkConst ``Operation.movsx

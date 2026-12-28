@@ -136,6 +136,16 @@ def operation {w} (aw : Width) (op : Operation w) : String :=
   | .shlx d x c => three "shlx" (reg c) (rm aw x) (reg d)
   | .shrx d x c => three "shrx" (reg c) (rm aw x) (reg d)
   | .sarx d x c => three "sarx" (reg c) (rm aw x) (reg d)
+  | .andn d a x => three "andn" (rm aw x) (reg a) (reg d)
+  | .bextr d x c => three "bextr" (reg c) (rm aw x) (reg d)
+  | .blsi d x => two "blsi" (rm aw x) (reg d)
+  | .blsmsk d x => two "blsmsk" (rm aw x) (reg d)
+  | .blsr d x => two "blsr" (rm aw x) (reg d)
+  | .bzhi d x c => three "bzhi" (reg c) (rm aw x) (reg d)
+  | .pdep d a x => three "pdep" (rm aw x) (reg a) (reg d)
+  | .pext d a x => three "pext" (rm aw x) (reg a) (reg d)
+  -- the suffix names the source's width
+  | .crc32 (w' := w') d x => s!"crc32{suffix w'} {rm aw x}, {reg d}"
   | .cld => "cld"
   | .std => "std"
   | .jcc cc l => s!"j{cc} {l}"
@@ -202,6 +212,20 @@ def avxOperation {w} (aw : Width) (op : AvxOperation w) : String :=
   | .vpunpckl n d a b => three s!"vpunpckl{unpackSuffix n}" d a b
   | .vpunpckh n d a b => three s!"vpunpckh{unpackSuffix n}" d a b
   | .vperm2i128 d a b i => s!"vperm2i128 ${const i}, {avxRm aw b}, {avxRm aw a}, {avxRm aw d}"
+  | .pclmulqdq d x i => s!"pclmulqdq ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .aesenc d x => two "aesenc" d x
+  | .aesenclast d x => two "aesenclast" d x
+  | .aesdec d x => two "aesdec" d x
+  | .aesdeclast d x => two "aesdeclast" d x
+  | .aesimc d x => two "aesimc" d x
+  | .aeskeygenassist d x i => s!"aeskeygenassist ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .sha1rnds4 d x i => s!"sha1rnds4 ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .sha1nexte d x => two "sha1nexte" d x
+  | .sha1msg1 d x => two "sha1msg1" d x
+  | .sha1msg2 d x => two "sha1msg2" d x
+  | .gf2p8mulb d x => two "gf2p8mulb" d x
+  | .gf2p8affineqb d x i => s!"gf2p8affineqb ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .gf2p8affineinvqb d x i => s!"gf2p8affineinvqb ${const i}, {avxRm aw x}, {avxRm aw d}"
 
 /-- **The AT&T line of an instruction, in AsmRead's conventions.** -/
 def attLine : Instr → String

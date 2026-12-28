@@ -251,6 +251,17 @@ inductive Operation (w : Width)
   | shlx (_ : Reg w) (src : RegOrMem w) (cnt : Reg w)
   | shrx (_ : Reg w) (src : RegOrMem w) (cnt : Reg w)
   | sarx (_ : Reg w) (src : RegOrMem w) (cnt : Reg w)
+  -- BMI1 and BMI2 bit manipulation; `src1` of `andn` is the operand it complements
+  | andn (_ : Reg w) (src1 : Reg w) (src2 : RegOrMem w) -- {_ : 32 <= w.bits}
+  | bextr (_ : Reg w) (src : RegOrMem w) (ctl : Reg w) -- {_ : 32 <= w.bits}
+  | blsi (_ : Reg w) (src : RegOrMem w) -- {_ : 32 <= w.bits}
+  | blsmsk (_ : Reg w) (src : RegOrMem w) -- {_ : 32 <= w.bits}
+  | blsr (_ : Reg w) (src : RegOrMem w) -- {_ : 32 <= w.bits}
+  | bzhi (_ : Reg w) (src : RegOrMem w) (idx : Reg w) -- {_ : 32 <= w.bits}
+  | pdep (_ : Reg w) (src : Reg w) (mask : RegOrMem w) -- {_ : 32 <= w.bits}
+  | pext (_ : Reg w) (src : Reg w) (mask : RegOrMem w) -- {_ : 32 <= w.bits}
+  -- SSE4.2's CRC-32C of a source of `w'` bits, continued from the low dword of the destination
+  | crc32 {w'} (_ : Reg w) (src : RegOrMem w') -- {_ : 32 <= w.bits ∧ (w = .W64 → w' ∈ [.W8, .W64])}
   -- Flag control
   | cld
   | std
@@ -325,6 +336,27 @@ inductive AvxOperation (w : AvxWidth)
   | vpunpckl (n : Width) (_ : AvxDst w) (src1 src2 : AvxRegOrMem w)
   | vpunpckh (n : Width) (_ : AvxDst w) (src1 src2 : AvxRegOrMem w)
   | vperm2i128 (_ : AvxDst .W256) (src1 src2 : AvxRegOrMem .W256) (imm : ConstExpr)
+  -- Carry-less multiplication (PCLMULQDQ): within each 16-byte block, a quadword of the destination
+  -- times a quadword of the source, picked by bits 0 and 4 of the immediate
+  | pclmulqdq (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  -- AES (AES-NI): a round of the cipher or of the equivalent inverse cipher on each 16-byte block, the
+  -- destination the state and the source the round key; `aesimc` is `InvMixColumns` of the source
+  | aesenc (_ : AvxDst w) (src : AvxRegOrMem w)
+  | aesenclast (_ : AvxDst w) (src : AvxRegOrMem w)
+  | aesdec (_ : AvxDst w) (src : AvxRegOrMem w)
+  | aesdeclast (_ : AvxDst w) (src : AvxRegOrMem w)
+  | aesimc (_ : AvxDst w) (src : AvxRegOrMem w)
+  | aeskeygenassist (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  -- SHA-1 (SHA extensions)
+  | sha1rnds4 (_ : AvxDst .W128) (src : AvxRegOrMem .W128) (imm : ConstExpr)
+  | sha1nexte (_ : AvxDst .W128) (src : AvxRegOrMem .W128)
+  | sha1msg1 (_ : AvxDst .W128) (src : AvxRegOrMem .W128)
+  | sha1msg2 (_ : AvxDst .W128) (src : AvxRegOrMem .W128)
+  -- Galois field operations on bytes (GFNI): the destination's bytes times the source's, or through the
+  -- affine transformations that the source's quadwords give (of the inverses, for `affineinv`)
+  | gf2p8mulb (_ : AvxDst w) (src : AvxRegOrMem w)
+  | gf2p8affineqb (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  | gf2p8affineinvqb (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
   deriving Repr, DecidableEq, Hashable, Lean.ToExpr
 
 inductive Instr

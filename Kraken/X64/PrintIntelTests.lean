@@ -79,7 +79,18 @@ run_meta do
     ("vpsllq $L, %ymm9, %ymm10", "vpsllq ymm10, ymm9, OFFSET L"),
     ("vpternlogd $L, %zmm11, %zmm12, %zmm13", "vpternlogd zmm13, zmm12, zmm11, OFFSET L"),
     ("vshufps $L, %zmm5, %zmm6, %zmm7", "vshufps zmm7, zmm6, zmm5, OFFSET L"),
-    ("vinserti64x4 $L, %ymm14, %zmm15, %zmm16", "vinserti64x4 zmm16, zmm15, ymm14, OFFSET L")
+    ("vinserti64x4 $L, %ymm14, %zmm15, %zmm16", "vinserti64x4 zmm16, zmm15, ymm14, OFFSET L"),
+    ("pclmulqdq $L, %xmm5, %xmm6", "pclmulqdq xmm6, xmm5, OFFSET L"),
+    ("pclmulqdq $0x10, (%rax), %xmm6", "pclmulqdq xmm6, XMMWORD PTR [rax+0], 16"),
+    ("aeskeygenassist $1, %xmm9, %xmm10", "aeskeygenassist xmm10, xmm9, 1"),
+    ("sha1rnds4 $L, (%rax), %xmm2", "sha1rnds4 xmm2, XMMWORD PTR [rax+0], OFFSET L"),
+    ("gf2p8affineinvqb $99, %xmm4, %xmm5", "gf2p8affineinvqb xmm5, xmm4, 99"),
+    ("andnl (%rsp), %ebx, %eax", "andn eax, ebx, DWORD PTR [rsp+0]"),
+    ("bextrq %rcx, (%rsp), %rax", "bextr rax, QWORD PTR [rsp+0], rcx"),
+    ("pdep %rcx, %rbx, %rax", "pdep rax, rbx, rcx"),
+    ("blsmskl (%rsp), %eax", "blsmsk eax, DWORD PTR [rsp+0]"),
+    ("crc32b (%rax), %rcx", "crc32 rcx, BYTE PTR [rax+0]"),
+    ("crc32w %dx, %ecx", "crc32 ecx, dx")
   ]
   for (att, expected) in cases do
     let got ← toIntel att

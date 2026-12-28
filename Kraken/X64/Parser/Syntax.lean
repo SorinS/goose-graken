@@ -308,6 +308,33 @@ syntax_affixed (suffixes := wlq) "bsf" : x64_rm_reg_op
 syntax_affixed (suffixes := wlq) "bsr" : x64_rm_reg_op
 /-- Return the number of bits set to 1 (population count). -/
 syntax_affixed (suffixes := wlq) "popcnt" : x64_rm_reg_op
+/-- Isolate the lowest set bit (BMI1). -/
+syntax_affixed (suffixes := lq) "blsi" : x64_rm_reg_op
+/-- Mask up to and including the lowest set bit (BMI1). -/
+syntax_affixed (suffixes := lq) "blsmsk" : x64_rm_reg_op
+/-- Clear the lowest set bit (BMI1). -/
+syntax_affixed (suffixes := lq) "blsr" : x64_rm_reg_op
+
+/-- Three-operand bit manipulation mnemonics taking `(src2 : RegOrMem, src1 : Reg, dst : Reg)`. -/
+declare_syntax_cat x64_rrm_op (behavior := both)
+/-- Logical AND of the complement of the first source with the second (BMI1, `dst ← ~src1 & src2`). -/
+syntax_affixed (suffixes := lq) "andn" : x64_rrm_op
+/-- Deposit the low bits of the first source at the set bits of the mask (BMI2). -/
+syntax_affixed (suffixes := lq) "pdep" : x64_rrm_op
+/-- Extract the bits of the first source at the set bits of the mask (BMI2). -/
+syntax_affixed (suffixes := lq) "pext" : x64_rrm_op
+
+declare_affixes crc32_widths
+  | /-- Source width inferred from a register source. -/ ""
+  | /-- 8-bit (byte) source. -/       "b"
+  | /-- 16-bit (word) source. -/       "w"
+  | /-- 32-bit (doubleword) source. -/ "l"
+  | /-- 64-bit (quadword) source. -/   "q"
+
+/-- CRC32 (`crc32{b,w,l,q}`) mnemonics taking `(src : RegOrMem, dst : Reg)`; the suffix is the source width. -/
+declare_syntax_cat x64_crc32_op (behavior := both)
+/-- Accumulate the CRC-32C of the source into the destination (SSE4.2). -/
+syntax_affixed (suffixes := crc32_widths) "crc32" : x64_crc32_op
 
 /-- Conditional move (`cmov<cc>{w,l,q}`) mnemonics taking `(src : RegOrMem, dst : Reg)`. -/
 declare_syntax_cat x64_cmov_op (behavior := both)
@@ -392,6 +419,24 @@ syntax &"pxor" : x64_avx_op
 syntax &"sha256msg1" : x64_avx_op
 /-- Perform a final calculation for the next four SHA-256 message dwords. -/
 syntax &"sha256msg2" : x64_avx_op
+/-- One round of AES encryption on each 16-byte block. -/
+syntax &"aesenc" : x64_avx_op
+/-- The last round of AES encryption on each 16-byte block. -/
+syntax &"aesenclast" : x64_avx_op
+/-- One round of AES decryption (equivalent inverse cipher) on each 16-byte block. -/
+syntax &"aesdec" : x64_avx_op
+/-- The last round of AES decryption on each 16-byte block. -/
+syntax &"aesdeclast" : x64_avx_op
+/-- AES `InvMixColumns`, for the round keys of decryption. -/
+syntax &"aesimc" : x64_avx_op
+/-- Calculate SHA-1 state variable E after four rounds. -/
+syntax &"sha1nexte" : x64_avx_op
+/-- Perform an intermediate calculation for the next four SHA-1 message dwords. -/
+syntax &"sha1msg1" : x64_avx_op
+/-- Perform a final calculation for the next four SHA-1 message dwords. -/
+syntax &"sha1msg2" : x64_avx_op
+/-- Multiply bytes in GF(2^8) (GFNI). -/
+syntax &"gf2p8mulb" : x64_avx_op
 
 /-- SSE/AVX vector instruction mnemonics taking an 8-bit immediate (`$imm, src, dst`). -/
 declare_syntax_cat x64_avx_imm_op (behavior := both)
@@ -401,6 +446,16 @@ syntax &"pshufd" : x64_avx_imm_op
 syntax &"palignr" : x64_avx_imm_op
 /-- Variable blend packed words (SSE4.1). -/
 syntax &"pblendw" : x64_avx_imm_op
+/-- Carry-less multiplication of quadwords picked by the immediate (PCLMULQDQ). -/
+syntax &"pclmulqdq" : x64_avx_imm_op
+/-- AES round key generation assist. -/
+syntax &"aeskeygenassist" : x64_avx_imm_op
+/-- Perform four rounds of SHA-1, with the round function the immediate picks. -/
+syntax &"sha1rnds4" : x64_avx_imm_op
+/-- Affine transformation of bytes in GF(2^8) (GFNI). -/
+syntax &"gf2p8affineqb" : x64_avx_imm_op
+/-- Affine transformation of the inverses of bytes in GF(2^8) (GFNI). -/
+syntax &"gf2p8affineinvqb" : x64_avx_imm_op
 
 /-- Lane-suffixed SSE 2-operand vector instruction mnemonics (`src, dst`). -/
 declare_syntax_cat x64_avx_lane_op (behavior := both)
@@ -482,7 +537,8 @@ declare_syntax_cat x64_rorx_op (behavior := both)
 /-- Rotate right logical without affecting flags. -/
 syntax_affixed (suffixes := lq) "rorx" : x64_rorx_op
 
-/-- BMI2 shift without affecting flags (`shlx*`, `shrx*`, `sarx*`) mnemonics. -/
+/-- BMI shift and bit-field mnemonics taking `(ctl : Reg, src : RegOrMem, dst : Reg)` (`shlx*`, `shrx*`,
+    `sarx*`, `bextr*`, `bzhi*`). -/
 declare_syntax_cat x64_bmi2_shift_op (behavior := both)
 /-- Shift logical left without affecting flags. -/
 syntax_affixed (suffixes := lq) "shlx" : x64_bmi2_shift_op
@@ -490,6 +546,10 @@ syntax_affixed (suffixes := lq) "shlx" : x64_bmi2_shift_op
 syntax_affixed (suffixes := lq) "shrx" : x64_bmi2_shift_op
 /-- Shift arithmetic right without affecting flags. -/
 syntax_affixed (suffixes := lq) "sarx" : x64_bmi2_shift_op
+/-- Extract the bit field that the start and length in the control register give (BMI1). -/
+syntax_affixed (suffixes := lq) "bextr" : x64_bmi2_shift_op
+/-- Zero the bits from the index up (BMI2). -/
+syntax_affixed (suffixes := lq) "bzhi" : x64_bmi2_shift_op
 
 /-- Shift and rotate mnemonics (1- or 2-operand forms). -/
 declare_syntax_cat x64_shift_op (behavior := both)
@@ -589,6 +649,8 @@ syntax withPosition(x64_imul_op ppSpace lineEq x64_operand) : x64_instr
 syntax withPosition(x64_imul_op ppSpace lineEq x64_operand ", " lineEq x64_operand) : x64_instr
 syntax withPosition(x64_imul_op ppSpace lineEq x64_operand ", " lineEq x64_operand ", " lineEq x64_reg) : x64_instr
 syntax withPosition(x64_mulx_op ppSpace lineEq x64_operand ", " lineEq x64_reg ", " lineEq x64_reg) : x64_instr
+syntax withPosition(x64_rrm_op ppSpace lineEq x64_operand ", " lineEq x64_reg ", " lineEq x64_reg) : x64_instr
+syntax withPosition(x64_crc32_op ppSpace lineEq x64_operand ", " lineEq x64_reg) : x64_instr
 syntax withPosition(&"movsx" ppSpace lineEq x64_reg ", " lineEq x64_reg) : x64_instr
 syntax withPosition(&"movzx" ppSpace lineEq x64_reg ", " lineEq x64_reg) : x64_instr
 syntax withPosition(x64_ext_mov_op ppSpace lineEq x64_operand ", " lineEq x64_reg) : x64_instr

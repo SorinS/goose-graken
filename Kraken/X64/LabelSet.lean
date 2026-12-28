@@ -47,7 +47,9 @@ def Operation.usedLabels {w} : Operation w → List Label
   | .div d | .idiv d | .xchg d _ => d.usedLabels
   | .cmovcc _ _ m | .adcx _ m | .adox _ m | .mulx _ _ m
   | .tzcnt _ m | .lzcnt _ m | .bsf _ m | .bsr _ m | .popcnt _ m
-  | .shlx _ m _ | .shrx _ m _ | .sarx _ m _ => m.usedLabels
+  | .shlx _ m _ | .shrx _ m _ | .sarx _ m _
+  | .andn _ _ m | .bextr _ m _ | .blsi _ m | .blsmsk _ m | .blsr _ m | .bzhi _ m _
+  | .pdep _ _ m | .pext _ _ m | .crc32 _ m => m.usedLabels
   | .rorx _ m i => m.usedLabels ++ i.usedLabels
   | .imul d m o => (d.elim [] RegOrMem.usedLabels) ++ m.usedLabels ++ o.usedLabels
   | .lea _ a | .prefetch _ a => a.usedLabels
@@ -62,8 +64,11 @@ def AvxOperation.usedLabels {w} : AvxOperation w → List Label
   | .movdqa d m | .padd _ d m | .pshufb d m | .pand d m | .pandn d m | .por d m | .pxor d m
   | .punpckl _ d m | .punpckh _ d m
   | .vmovdqu d m | .sha256rnds2 d m | .sha256msg1 d m
-  | .sha256msg2 d m | .vmovdqu32 d m | .vmovdqa32 d m => d.usedLabels ++ m.usedLabels
-  | .pshufd d m i | .palignr d m i | .pblendw d m i | .vpror _ d m i =>
+  | .sha256msg2 d m | .vmovdqu32 d m | .vmovdqa32 d m
+  | .aesenc d m | .aesenclast d m | .aesdec d m | .aesdeclast d m | .aesimc d m
+  | .sha1nexte d m | .sha1msg1 d m | .sha1msg2 d m | .gf2p8mulb d m => d.usedLabels ++ m.usedLabels
+  | .pshufd d m i | .palignr d m i | .pblendw d m i | .vpror _ d m i | .pclmulqdq d m i
+  | .aeskeygenassist d m i | .sha1rnds4 d m i | .gf2p8affineqb d m i | .gf2p8affineinvqb d m i =>
     d.usedLabels ++ m.usedLabels ++ i.usedLabels
   | .vpadd _ d m₁ m₂ | .vpshufb d m₁ m₂ | .vpermi2 _ d m₁ m₂
   | .vpand d m₁ m₂ | .vpandn d m₁ m₂ | .vpor d m₁ m₂ | .vpxor d m₁ m₂

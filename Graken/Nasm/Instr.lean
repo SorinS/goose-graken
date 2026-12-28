@@ -359,6 +359,17 @@ def regRMCtor (mn : String) : Option (List Width × ((w : Width) → Reg w → R
   | "bsf" => some ([.W16, .W32, .W64], fun _ d s => .bsf d s)
   | "bsr" => some ([.W16, .W32, .W64], fun _ d s => .bsr d s)
   | "popcnt" => some ([.W16, .W32, .W64], fun _ d s => .popcnt d s)
+  | "blsi" => some ([.W32, .W64], fun _ d s => .blsi d s)
+  | "blsmsk" => some ([.W32, .W64], fun _ d s => .blsmsk d s)
+  | "blsr" => some ([.W32, .W64], fun _ d s => .blsr d s)
+  | _ => none
+
+/-- `d, s1, s2` where `s2` is a register or memory operand (`andn`, `pdep`, `pext`). -/
+def rrmCtor (mn : String) : Option ((w : Width) → Reg w → Reg w → RegOrMem w → Operation w) :=
+  match mn with
+  | "andn" => some fun _ d a s => .andn d a s
+  | "pdep" => some fun _ d a s => .pdep d a s
+  | "pext" => some fun _ d a s => .pext d a s
   | _ => none
 
 def bmi2ShiftCtor (mn : String) : Option ((w : Width) → Reg w → RegOrMem w → Reg w → Operation w) :=
@@ -366,6 +377,8 @@ def bmi2ShiftCtor (mn : String) : Option ((w : Width) → Reg w → RegOrMem w �
   | "shlx" => some fun _ d s c => .shlx d s c
   | "shrx" => some fun _ d s c => .shrx d s c
   | "sarx" => some fun _ d s c => .sarx d s c
+  | "bextr" => some fun _ d s c => .bextr d s c
+  | "bzhi" => some fun _ d s c => .bzhi d s c
   | _ => none
 
 /-- A general-purpose instruction. -/
@@ -403,6 +416,11 @@ def regularInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Op
     let w ← needWidth mn ops
     checkWidths mn w [.W32, .W64]
     return some (← regular ops w (mk w (← toReg w ops[0]!) (← toRM w ops[1]!) (← toReg w ops[2]!)))
+  if let some mk := rrmCtor mn then
+    arity mn ops 3
+    let w ← needWidth mn ops
+    checkWidths mn w [.W32, .W64]
+    return some (← regular ops w (mk w (← toReg w ops[0]!) (← toReg w ops[1]!) (← toRM w ops[2]!)))
   match mn with
   | "imul" =>
     match ops with
@@ -423,6 +441,16 @@ def regularInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Op
       let i ← immConst ctx (.op w) i
       return some (← regular ops w (.imul (some (.reg d)) s (.imm i)))
     | _ => throw "'imul' takes 1, 2 or 3 operands"
+  | "crc32" =>
+    arity mn ops 2
+    let wd ← needWidth mn [ops[0]!]
+    let ws ← match ← ops[1]!.gpWidth? with
+      | some ws => pure ws
+      | none => throw "the size of the source of 'crc32' is not specified: write byte, word, dword or qword"
+    unless (wd == .W32 && ws != .W64) || (wd == .W64 && (ws == .W8 || ws == .W64)) do
+      throw "'crc32' takes a source of 8, 16 or 32 bits into a 32-bit register, or of 8 or 64 bits into a 64-bit one"
+    checkHighByte wd ops
+    return some (← regular ops wd (.crc32 (w' := ws) (← toReg wd ops[0]!) (← toRM ws ops[1]!)))
   | "mulx" =>
     arity mn ops 3
     let w ← needWidth mn ops
@@ -631,6 +659,19 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
   | "sha256msg2" => let ⟨w, d, s⟩ ← two .sse false
                     if h : w = .W128 then return some (← avx ops .W128 (.sha256msg2 (h ▸ d) (h ▸ s)))
                     else throw "sha256msg2 takes xmm"
+  | "sha1nexte" | "sha1msg1" | "sha1msg2" =>
+    let ⟨w, d, s⟩ ← two .sse false
+    if h : w = .W128 then
+      let d := h ▸ d; let s := h ▸ s
+      return some (← avx ops .W128 (match mn with
+        | "sha1nexte" => .sha1nexte d s | "sha1msg1" => .sha1msg1 d s | _ => .sha1msg2 d s))
+    else throw s!"{mn} takes xmm"
+  | "aesenc" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesenc d s))
+  | "aesenclast" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesenclast d s))
+  | "aesdec" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesdec d s))
+  | "aesdeclast" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesdeclast d s))
+  | "aesimc" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesimc d s))
+  | "gf2p8mulb" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.gf2p8mulb d s))
   | "sha256rnds2" =>
     let ops' ← match ops with
       | [d, s] => pure [d, s]
@@ -640,7 +681,8 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
     checkEnc mn .sse ops'
     if ops'[0]!.isMem then throw "the destination of 'sha256rnds2' is a register"
     return some (← avx ops' .W128 (.sha256rnds2 (← toARM .W128 ops'[0]!) (← toARM .W128 ops'[1]!)))
-  | "pshufd" | "palignr" | "pblendw" =>
+  | "pshufd" | "palignr" | "pblendw" | "pclmulqdq" | "aeskeygenassist" | "sha1rnds4" | "gf2p8affineqb"
+  | "gf2p8affineinvqb" =>
     arity mn ops 3
     checkEnc mn .sse ops
     if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
@@ -648,7 +690,18 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
     let s ← toARM .W128 ops[1]!
     let i ← imm8 ops[2]!
     return some (← avx ops .W128 (match mn with
-      | "pshufd" => .pshufd d s i | "palignr" => .palignr d s i | _ => .pblendw d s i))
+      | "pshufd" => .pshufd d s i | "palignr" => .palignr d s i | "pblendw" => .pblendw d s i
+      | "pclmulqdq" => .pclmulqdq d s i | "aeskeygenassist" => .aeskeygenassist d s i
+      | "sha1rnds4" => .sha1rnds4 d s i | "gf2p8affineqb" => .gf2p8affineqb d s i
+      | _ => .gf2p8affineinvqb d s i))
+  -- nasm's and GNU's names of `pclmulqdq` with its four immediates
+  | "pclmullqlqdq" | "pclmulhqlqdq" | "pclmullqhqdq" | "pclmulhqhqdq" =>
+    arity mn ops 2
+    checkEnc mn .sse ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let i : Int64 := match mn with
+      | "pclmullqlqdq" => 0x00 | "pclmulhqlqdq" => 0x01 | "pclmullqhqdq" => 0x10 | _ => 0x11
+    return some (← avx ops .W128 (.pclmulqdq (← toARM .W128 ops[0]!) (← toARM .W128 ops[1]!) (.int64 i)))
   | "vmovups" => let ⟨w, d, s⟩ ← two .vexEvex true; return some (← avx ops w (.vmovups d s))
   | "vmovaps" => let ⟨w, d, s⟩ ← two .vexEvex true; return some (← avx ops w (.vmovaps d s))
   | "vmovdqa" => let ⟨w, d, s⟩ ← two .vex true; return some (← avx ops w (.vmovdqa d s))

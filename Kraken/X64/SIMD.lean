@@ -228,4 +228,19 @@ def _root_.BitVec.permute2Halves (a b : BitVec 256) (imm : BitVec 8) : BitVec 25
       | 0 => a0 | 1 => a1 | 2 => b0 | _ => b1
   .ofBitVec128x2 (pick (imm.extractLsb' 0 4), pick (imm.extractLsb' 4 4))
 
+/-- The carry-less product of `a` and `b`: their product as polynomials over GF(2), bit `i` of a
+vector the coefficient of `x^i`. `a` shifted left by `i` is added (xored) for each bit `i` of `b`. -/
+def _root_.BitVec.clmul {w : Nat} (a b : BitVec w) : BitVec (2 * w) :=
+  (List.range w).foldl (fun acc i => if b.getLsbD i then acc ^^^ (a.setWidth (2 * w) <<< i) else acc)
+    0#(2 * w)
+
+/-- Within each 16-byte block, the carry-less product of a quadword of `a` and a quadword of `b`: bit 0 of
+`imm` picks the high quadword of `a`'s block, bit 4 that of `b`'s (`pclmulqdq`). The product of two
+64-bit polynomials has degree at most 126, so bit 127 of each block is zero. -/
+def _root_.BitVec.clmulQwords {w : Nat} (a b : BitVec w) (imm : BitVec 8) : BitVec w :=
+  BitVec.ofLanes w 128 fun i =>
+    let x := a.lane 64 (2 * i + (if imm.getLsbD 0 then 1 else 0))
+    let y := b.lane 64 (2 * i + (if imm.getLsbD 4 then 1 else 0))
+    (x.clmul y).setWidth 128
+
 end Kraken.X64
