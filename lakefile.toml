@@ -68,7 +68,9 @@ name = "Doppio"
 globs = ["Doppio.+"]
 
 # Graken's own library (Apache 2.0, not from Kraken or Doppio): the NASM
-# reader (Graken.Nasm), compiled with Elab.async off, as AsmRead is.
+# reader (Graken.Nasm) and asm_text_nasm, AsmRead's command for NASM text
+# (Graken.Nasm.AsmText). Compiled with Elab.async off, as AsmRead is, since
+# asm_text_nasm declares constants as AsmRead's commands do.
 [[lean_lib]]
 name = "Graken"
 globs = ["Graken.*"]
@@ -76,8 +78,8 @@ leanOptions = { weak.Elab.async = false }
 
 # Its tests, which lake build runs: the NASM reader against Kraken's AT&T
 # parser (the allowed list's forms, Kraken's printer and hardware corpora),
-# against nasm's bytes and refusals (tests/nasm), and asm_text_nasm against
-# asm_text. They read their files from the package's root.
+# asm_text_nasm against asm_text (tests/nasm/asmtext) and the allowed list's
+# verdicts in both syntaxes. They read their files from the package's root.
 [[lean_lib]]
 name = "GrakenTests"
 globs = ["GrakenTests.+"]

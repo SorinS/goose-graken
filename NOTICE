@@ -23,7 +23,8 @@ Kraken
   Changed or left out since then, to make it Graken:
 
   lakefile.toml       changed: the package is graken, and Doppio's libraries
-                      are added; its header says so
+                      and Graken's own (Graken, GrakenTests) are added; its
+                      header says so
   lean-toolchain      changed: leanprover/lean4:v4.37.0 to v4.37.1
   lake-manifest.json  written again by Lake for the package graken
   LICENSE             Kraken's MIT licence, the same bytes as
@@ -74,3 +75,24 @@ Changes
 The files copied from Kraken and from Doppio are unchanged as of the import,
 apart from the Kraken files listed above. Every later change to them is
 recorded in this repository's git history.
+
+
+Graken's own files
+
+Graken's own files are under the Apache License, Version 2.0 (LICENSE). Some
+hold text adapted from the projects above, and say so in their header:
+
+  Graken/Nasm/AsmText.lean  asm_text_nasm, adapted from Doppio's
+                            AsmRead/Read.lean (519cff1, Apache 2.0):
+                            elabAsmTextWith's reading loop takes NASM lines,
+                            and its checks of labels and targets and its
+                            declarations are changed for NASM's local labels
+                            and file names. AsmRead's files are unchanged.
+  GrakenTests/Nasm/Equiv.lean
+                            holds the corpus of Kraken's
+                            Kraken/X64/PrintATTTests.lean (f354d1e3, MIT,
+                            LICENSES/Kraken-LICENSE), unchanged but for the
+                            names of its two definitions.
+  tests/nasm/asmtext/twins/add3.s, qr_step.s
+                            goose-lean's asm/text/add3.s and
+                            asm/text/qr_step/qr_step.s, unchanged.
