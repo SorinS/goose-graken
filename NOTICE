@@ -1,0 +1,74 @@
+Graken (goose-graken)
+Copyright 2026 SorinS
+
+Graken is an independent fork of Kraken (https://github.com/AeneasVerif/kraken)
+with Doppio's program logic and readers (https://github.com/leanprover/doppio).
+It is not affiliated with or endorsed by either project, and it does not track
+them.
+
+Graken is licensed under the Apache License, Version 2.0 (LICENSE). The files
+from Kraken also carry Kraken's MIT licence, kept in LICENSES/Kraken-LICENSE.
+
+
+Kraken
+
+  Repository  https://github.com/AeneasVerif/kraken
+  Commit      f354d1e3462ad3c6d4c8a66fa336ea7d6ed831e0 (2026-12-22)
+  Licence     MIT License, Copyright (c) 2026 AeneasVerif;
+              the text is LICENSES/Kraken-LICENSE
+  Copied      every file of that commit, at its path. This repository's first
+              commit, 9bfc464, is that commit's tree unchanged: git tree
+              e8b9073b7e946609876f63472fb0dfc604c179f8 in both.
+
+  Changed or left out since then, to make it Graken:
+
+  lakefile.toml       changed: the package is graken, and Doppio's libraries
+                      are added; its header says so
+  lean-toolchain      changed: leanprover/lean4:v4.37.0 to v4.37.1
+  lake-manifest.json  written again by Lake for the package graken
+  LICENSE             Kraken's MIT licence, the same bytes as
+                      LICENSES/Kraken-LICENSE; LICENSE is now Graken's
+  README.md           kept unchanged as docs/kraken/README.md (its relative
+                      links are to Kraken's layout); README.md is now Graken's
+  CONTRIBUTING.md     left out: Kraken's policy for contributions to Kraken
+  AGENTS.md           (pull requests, reviews, generated content, and the
+                      instructions to agents that point to it), which does
+                      not apply to this repository
+
+
+Doppio
+
+  Repository  https://github.com/leanprover/doppio
+  Commit      519cff12133ef034313107a7b46c8822be52f905 (2026-12-24)
+  Licence     Apache License, Version 2.0; the text is LICENSES/Doppio-LICENSE,
+              and Doppio's notices are LICENSES/Doppio-THIRD-PARTY-NOTICES.md
+  Copied      unchanged, each at its path in Doppio:
+
+                X86WP.lean, X86WP/
+                AsmRead.lean, AsmRead/
+                ConLecheStatement/Heap.lean
+                ConLecheStatement/KrakenWP/Host.lean
+                ConLecheStatement/KrakenWP/Infix.lean
+                Doppio/Bytes/Decode.lean
+                Doppio/Bytes/Sha256.lean
+                Doppio/Bytes/Sha256Fast.lean
+                tools/asmread/allowed-instructions.tsv
+                LICENSES/Kraken-LICENSE
+
+              and, unchanged at new paths, Doppio's LICENSE as
+              LICENSES/Doppio-LICENSE and its THIRD-PARTY-NOTICES.md as
+              LICENSES/Doppio-THIRD-PARTY-NOTICES.md.
+
+  Doppio's notices describe the whole of Doppio. Of the files they name,
+  Graken has three: X86WP/Policy.lean, ConLecheStatement/KrakenWP/Host.lean
+  and ConLecheStatement/KrakenWP/Infix.lean, which hold text of Kraken (MIT,
+  LICENSES/Kraken-LICENSE) and say so in their first line. None of the files
+  Graken has from Doppio is among those the notices name as derived from
+  con-leche, con-ron, con-agua or Batteries.
+
+
+Changes
+
+The files copied from Kraken and from Doppio are unchanged as of the import,
+apart from the Kraken files listed above. Every later change to them is
+recorded in this repository's git history.
