@@ -1,6 +1,13 @@
-name = "Kraken"
+# Graken: Kraken's semantics, with Doppio's program logic, assembly reader,
+# byte decoder and SHA-256, as one Lake package.
+#
+# Changed from Kraken's lakefile.toml at f354d1e3 (see NOTICE): the package is
+# graken, and Doppio's libraries (519cff1) follow Kraken's, built with the
+# options Doppio builds them with. Kraken's part is as it was.
+name = "graken"
 version = "0.1.0"
-defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel"]
+defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel",
+  "AsmRead", "X86WP", "ConLecheStatement", "Doppio"]
 requiresModuleSystem = true
 
 [leanOptions]
@@ -28,3 +35,33 @@ supportInterpreter = true
 name = "att2intel"
 root = "Att2Intel"
 supportInterpreter = true
+
+# Doppio's libraries. AsmRead, X86WP and ConLecheStatement are compiled with
+# Elab.async off, as Doppio compiles them. Doppio (here only Doppio/Bytes) is
+# compiled without that option, as in Doppio: with it Lean numbers helpers that
+# it makes itself (reg.match_2, reg.match_3, of Decode.lean's reg) in another
+# order.
+
+# Pinned assembly text, read through Kraken's parser; the instruction forms it
+# accepts are tools/asmread/allowed-instructions.tsv.
+[[lean_lib]]
+name = "AsmRead"
+globs = ["AsmRead.*"]
+leanOptions = { weak.Elab.async = false }
+
+# The program logic over Kraken's x86-64 semantics.
+[[lean_lib]]
+name = "X86WP"
+globs = ["X86WP.*"]
+leanOptions = { weak.Elab.async = false }
+
+# The statement modules X86WP imports.
+[[lean_lib]]
+name = "ConLecheStatement"
+globs = ["ConLecheStatement.+"]
+leanOptions = { weak.Elab.async = false }
+
+# The byte decoder and SHA-256.
+[[lean_lib]]
+name = "Doppio"
+globs = ["Doppio.+"]
