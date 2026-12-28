@@ -22,11 +22,12 @@ asm_text att from "../../tests/nasm/asmtext/twins/MANIFEST-att" sha256 "23c71991
 
 asm_text_nasm nasm from "../../tests/nasm/asmtext/twins/MANIFEST-nasm" sha256 "ee02919819a30bf01d727012c1fcf979a22d3f1ecd2fc63edcbc181137668544" allowed "../../tools/asmread/allowed-instructions.tsv"
 
-/-- The constants both commands declared, which must be the same terms. -/
-def sameConsts : List Name := [`fn.add3, `fn.qr_step, `fn.sum4, `code, `rodata, `labels, `rodataLabels, `fns]
+/-- The constants both commands declared, which must be the same terms. (`code` joins each set's own
+`fn.<stem>` constants, so it is compared by `rfl` below.) -/
+def sameConsts : List Name := [`fn.add3, `fn.qr_step, `fn.sum4, `rodata, `labels, `rodataLabels, `fns]
 
 /--
-info: asm_text_nasm declares the same 8 constants as asm_text
+info: asm_text_nasm declares the same 7 constants as asm_text
 -/
 #guard_msgs in
 run_meta do
@@ -34,8 +35,7 @@ run_meta do
   for c in sameConsts do
     let a := (← getConstInfo (ns ++ `att ++ c)).value!
     let b := (← getConstInfo (ns ++ `nasm ++ c)).value!
-    -- a constant made of segments (`n.seg0`, ...) is the same if its segments are
-    unless a == b || (a.isAppOf ``List.append && b.isAppOf ``List.append) do
+    unless a == b do
       throwError "{c} differs between asm_text and asm_text_nasm"
   logInfo m!"asm_text_nasm declares the same {sameConsts.length} constants as asm_text"
 
@@ -65,6 +65,26 @@ run_elab do
   logInfo m!"loc.fn.count is Kraken's reading of its AT&T twin, with the label count.loop"
 
 #guard loc.labels == [("count", 0), ("count.loop", 2)]
+
+/-! `asm_text_nasm_open`: calls and jumps to a function outside the set, as `asm_text_open`. -/
+
+asm_text_open o_att from "../../tests/nasm/asmtext/open/MANIFEST-att" sha256 "38314e2e83d47929b06d55d3bdd16069cae816fbbc56fdc6d627d9e09445d960" allowed "../../tools/asmread/allowed-instructions.tsv" outside ["ext"]
+
+asm_text_nasm_open o_nasm from "../../tests/nasm/asmtext/open/MANIFEST-nasm" sha256 "6d6e6e057aaabd183064922d48e920d0deaeacd70128801a921f02c7a7133d2a" allowed "../../tools/asmread/allowed-instructions.tsv" outside ["ext"]
+
+example : o_nasm.code = o_att.code := rfl
+#guard o_nasm.outside == ["ext"] && o_att.outside == ["ext"]
+
+/--
+info: asm_text_nasm_open declares the same terms as asm_text_open
+-/
+#guard_msgs in
+run_meta do
+  let ns := `GrakenTests.Nasm.AsmTextTest
+  for c in [`fn.caller, `outside] do
+    unless (← getConstInfo (ns ++ `o_att ++ c)).value! == (← getConstInfo (ns ++ `o_nasm ++ c)).value! do
+      throwError "{c} differs between asm_text_open and asm_text_nasm_open"
+  logInfo "asm_text_nasm_open declares the same terms as asm_text_open"
 
 /-! Refusals: each NASM file is refused where its AT&T twin is. -/
 
