@@ -450,6 +450,7 @@ def regularInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Op
     return some (← regular ops w (.bswap (← toReg w ops[0]!)))
   | "xchg" =>
     arity mn ops 2
+    if ops.all ROpd.isMem then throw "'xchg' takes no two memory operands"
     let w ← needWidth mn ops
     checkHighByte w ops
     match ops[0]!, ops[1]! with
@@ -545,6 +546,7 @@ def regularInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Op
   | _ => pure ()
   -- the families named by a stem and a condition or a width
   if mn.startsWith "loop" then
+    if mn.endsWith "w" then throw s!"'{mn}' (a 16-bit address) does not exist in 64-bit mode"
     let cond : Option ZfCond ← match (mn.drop 4).toString with
       | "" => pure none
       | "e" | "z" => pure (some .e)
@@ -779,6 +781,8 @@ def readInstr (st : State) (pfx : List String) (mnemonic : String) (opds : List 
     throw s!"'a32' applies to movs, stos and loop only (elsewhere a 32-bit register in the address says it)"
   if let some i ← regularInstr ctx mn ops then return i
   if let some i ← avxInstr ctx mn ops then return i
-  throw s!"unknown instruction '{mnemonic}'"
+  if mn == "movq" || mn == "movd" then
+    throw s!"Kraken's syntax has no SSE2 '{mn}' (it has the VEX forms vmovq and vmovd)"
+  throw s!"'{mnemonic}' is not an instruction of Kraken's syntax"
 
 end Graken.Nasm

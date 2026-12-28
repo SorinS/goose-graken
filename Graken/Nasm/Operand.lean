@@ -186,6 +186,10 @@ def parseOperand (ts : List Tok) : Except String Opd := do
   let (dist, ts) := match ts with
     | .ident s :: rest => if lower s == "short" || lower s == "near" then (some (lower s), rest) else (none, ts)
     | _ => (none, ts)
+  if ts.any (fun t => match t with | .ident p => lower p == "ptr" | _ => false) then
+    throw "'ptr' is GNU's Intel syntax (QWORD PTR [x]): nasm writes qword [x]"
+  if ts.any (fun t => match t with | .ident p => lower p == "offset" | _ => false) then
+    throw "'offset' is GNU's Intel syntax (OFFSET L): nasm writes L"
   match ts with
   | [] => throw "an operand is missing"
   | .sym "[" :: rest =>
@@ -325,7 +329,9 @@ def Mem.resolve (st : State) (m : Mem) : Except String (AddrExpr × Width) := do
     match rel with
     | some true =>
       if (consts.toList.all fun (_, t) => t.names.isEmpty) then
-        throw "'rel' on a number: nasm reads it as an absolute address (with a warning); write [abs ...]"
+        if m.rel.isSome then
+          throw "'rel' on a number: nasm reads it as an absolute address (with a warning); write [abs ...]"
+        throw "a number under 'default rel': nasm reads it as an absolute address (with a warning); write [abs ...]"
       return ({ base := some .rip, idx := none, disp := .sub disp .after_current_instruction }, .W64)
     | some false =>
       if let .int64 d := disp then
