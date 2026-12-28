@@ -248,6 +248,27 @@ def checkEnc (mn : String) (e : Enc) (ops : List ROpd) : Except String Unit := d
 def avx (ops : List ROpd) (w : AvxWidth) (op : AvxOperation w) : Except String Instr := do
   return .avx (← addrWidth ops) w op
 
+/-- The bits a size keyword names. -/
+def Size.bits : Size → Nat
+  | .byte => 8 | .word => 16 | .dword => 32 | .qword => 64 | .tword => 80 | .oword => 128 | .yword => 256
+  | .zword => 512
+
+/-- A memory operand's size keyword, if written, must name `bits`. -/
+def checkMemBits (mn : String) (o : ROpd) (bits : Nat) : Except String Unit := do
+  if let .mem (some z) .. := o then
+    unless z.bits == bits do throw s!"'{mn}' reads or writes {bits} bits of memory, not '{z.name}'"
+
+/-- The general-purpose operand of a lane move of `n` bits (`pextr*`, `pinsr*`): a register of 32 bits (64
+for `q`) or memory of `n` bits. -/
+def laneGp (mn : String) (n : Width) (o : ROpd) : Except String ((w' : Width) × RegOrMem w') := do
+  match o with
+  | .gp ⟨w, r⟩ =>
+    let want : Width := if n == .W64 then .W64 else .W32
+    if h : w = want then return ⟨want, .reg (h ▸ r)⟩
+    else throw s!"the general-purpose register of '{mn}' is a {want.bits}-bit register"
+  | .mem _ a _ => checkMemBits mn o n.bits; return ⟨n, .mem a⟩
+  | o => throw s!"'{mn}' takes a general-purpose register or memory here, not {o.describe}"
+
 /-- The lane width of a suffix (`b w d q`, or the unpack suffixes `bw wd dq qdq`). -/
 def laneOf? : String → Option Width
   | "b" | "bw" => some .W8 | "w" | "wd" => some .W16 | "d" | "dq" => some .W32 | "q" | "qdq" => some .W64
@@ -672,6 +693,41 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
   | "aesdeclast" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesdeclast d s))
   | "aesimc" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.aesimc d s))
   | "gf2p8mulb" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.gf2p8mulb d s))
+  | "pmulhw" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.pmulhw d s))
+  | "pmuludq" => let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.pmuludq d s))
+  | "ptest" => let ⟨w, a, b⟩ ← two .sse false; return some (← avx ops w (.ptest a b))
+  | "pblendvb" =>
+    let ops' ← match ops with
+      | [d, s] => pure [d, s]
+      | [d, s, .avx ⟨.W128, .xmm .mm0⟩] => pure [d, s]
+      | [_, _, _] => throw "the third operand of pblendvb is xmm0"
+      | _ => throw "'pblendvb' takes 2 or 3 operands"
+    checkEnc mn .sse ops'
+    if ops'[0]!.isMem then throw "the destination of 'pblendvb' is a register"
+    let w ← avxWidthOf mn ops'
+    return some (← avx ops' w (.pblendvb (← toARM w ops'[0]!) (← toARM w ops'[1]!)))
+  | "pslldq" | "psrldq" =>
+    arity mn ops 2
+    checkEnc mn .sse ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let d ← toARM .W128 ops[0]!
+    let i ← imm8 ops[1]!
+    return some (← avx ops .W128 (if mn == "pslldq" then .pslldq d i else .psrldq d i))
+  | "movd" | "movq" =>
+    let n : Width := if mn == "movd" then .W32 else .W64
+    arity mn ops 2
+    checkEnc mn .sse ops
+    match ops[0]!, ops[1]! with
+    | .avx ⟨.W128, d⟩, .avx ⟨.W128, s⟩ =>
+      if n != .W64 then throw "'movd' takes no two xmm registers"
+      return some (.avx .W64 .W128 (.movq d s))
+    | .avx ⟨.W128, d⟩, s =>
+      checkMemBits mn s n.bits
+      return some (← avx ops .W128 (.movIn n d (← toRM n s)))
+    | d, .avx ⟨.W128, s⟩ =>
+      checkMemBits mn d n.bits
+      return some (← avx ops .W128 (.movOut n (← toRM n d) s))
+    | _, _ => throw s!"'{mn}' takes an xmm register and a {n.bits}-bit register or memory operand"
   | "sha256rnds2" =>
     let ops' ← match ops with
       | [d, s] => pure [d, s]
@@ -682,7 +738,7 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
     if ops'[0]!.isMem then throw "the destination of 'sha256rnds2' is a register"
     return some (← avx ops' .W128 (.sha256rnds2 (← toARM .W128 ops'[0]!) (← toARM .W128 ops'[1]!)))
   | "pshufd" | "palignr" | "pblendw" | "pclmulqdq" | "aeskeygenassist" | "sha1rnds4" | "gf2p8affineqb"
-  | "gf2p8affineinvqb" =>
+  | "gf2p8affineinvqb" | "pshufhw" | "pshuflw" =>
     arity mn ops 3
     checkEnc mn .sse ops
     if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
@@ -693,6 +749,7 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
       | "pshufd" => .pshufd d s i | "palignr" => .palignr d s i | "pblendw" => .pblendw d s i
       | "pclmulqdq" => .pclmulqdq d s i | "aeskeygenassist" => .aeskeygenassist d s i
       | "sha1rnds4" => .sha1rnds4 d s i | "gf2p8affineqb" => .gf2p8affineqb d s i
+      | "pshufhw" => .pshufhw d s i | "pshuflw" => .pshuflw d s i
       | _ => .gf2p8affineinvqb d s i))
   -- nasm's and GNU's names of `pclmulqdq` with its four immediates
   | "pclmullqlqdq" | "pclmulhqlqdq" | "pclmullqhqdq" | "pclmulhqhqdq" =>
@@ -775,20 +832,74 @@ def avxInstr (ctx : Ctx) (mn : String) (ops : List ROpd) : Except String (Option
       | "bw" => some .W8 | "wd" => some .W16 | "dq" => some .W32 | "qdq" => some .W64 | _ => none
     else none
   let _ := lane
+  let packW (stem : String) : Option Width :=
+    if mn.startsWith stem then
+      match (mn.drop stem.length).toString with
+      | "wb" => some .W16 | "dw" => some .W32 | _ => none
+    else none
+  let extend (stem : String) : Option (Width × Width) :=
+    if mn.startsWith stem then
+      match (mn.drop stem.length).toString with
+      | "bw" => some (.W8, .W16) | "bd" => some (.W8, .W32) | "bq" => some (.W8, .W64)
+      | "wd" => some (.W16, .W32) | "wq" => some (.W16, .W64) | "dq" => some (.W32, .W64) | _ => none
+    else none
+  if let some n := bwdq "psub" then
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.psub n d s))
+  if let some n := bwdq "pmull" then
+    unless n == .W16 || n == .W32 do throw s!"unknown instruction '{mn}'"
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.pmull n d s))
+  if let some n := bwdq "pcmpeq" then
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.pcmpeq n d s))
+  if let some n := bwdq "pcmpgt" then
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.pcmpgt n d s))
+  for stem in ["pminu", "pmins", "pmaxu", "pmaxs"] do
+    if let some n := bwdq stem then
+      if n == .W64 then throw s!"unknown instruction '{mn}'"
+      let ⟨w, d, s⟩ ← two .sse false
+      return some (← avx ops w (match stem with
+        | "pminu" => .pminu n d s | "pmins" => .pmins n d s | "pmaxu" => .pmaxu n d s | _ => .pmaxs n d s))
+  if let some n := packW "packss" then
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.packss n d s))
+  if let some n := packW "packus" then
+    let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.packus n d s))
+  if let some n := bwdq "pextr" then
+    arity mn ops 3
+    checkEnc mn .sse ops
+    let .avx ⟨.W128, src⟩ := ops[1]! | throw s!"the source of '{mn}' is an xmm register"
+    let ⟨_, d⟩ ← laneGp mn n ops[0]!
+    return some (← avx ops .W128 (.pextr n d src (← imm8 ops[2]!)))
+  if let some n := bwdq "pinsr" then
+    arity mn ops 3
+    checkEnc mn .sse ops
+    let .avx ⟨.W128, d⟩ := ops[0]! | throw s!"the destination of '{mn}' is an xmm register"
+    let ⟨_, s⟩ ← laneGp mn n ops[1]!
+    return some (← avx ops .W128 (.pinsr n d s (← imm8 ops[2]!)))
+  if let some (n, m) := extend "pmovzx" <|> extend "pmovsx" then
+    arity mn ops 2
+    checkEnc mn .sse ops
+    if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
+    let d ← toARM .W128 ops[0]!
+    checkMemBits mn ops[1]! (128 / m.bits * n.bits)
+    let s ← match ops[1]! with
+      | .avx ⟨.W128, r⟩ => pure (AvxRegOrMem.avx r)
+      | .mem _ a _ => pure (AvxRegOrMem.mem a)
+      | o => throw s!"the source of '{mn}' is an xmm register or memory, not {o.describe}"
+    return some (← avx ops .W128 (if mn.startsWith "pmovzx" then .pmovzx n m d s else .pmovsx n m d s))
   if let some n := bwdq "padd" then
     let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.padd n d s))
   if let some n := unpack "punpckl" then
     let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.punpckl n d s))
   if let some n := unpack "punpckh" then
     let ⟨w, d, s⟩ ← two .sse false; return some (← avx ops w (.punpckh n d s))
-  if let some n := bwdq "psll" <|> bwdq "psrl" then
-    if n == .W8 then throw s!"unknown instruction '{mn}'"
+  if let some n := bwdq "psll" <|> bwdq "psrl" <|> bwdq "psra" then
+    if n == .W8 || (mn.startsWith "psra" && n == .W64) then throw s!"unknown instruction '{mn}'"
     arity mn ops 2
     checkEnc mn .sse ops
     if ops[0]!.isMem then throw s!"the destination of '{mn}' is a register"
     let d ← toARM .W128 ops[0]!
     let c ← count ops[1]!
-    return some (← avx ops .W128 (if mn.startsWith "psll" then .psll n d c else .psrl n d c))
+    return some (← avx ops .W128 (if mn.startsWith "psll" then .psll n d c
+      else if mn.startsWith "psrl" then .psrl n d c else .psra n d c))
   if let some n := bwdq "vpadd" then
     let ⟨w, d, a, b⟩ ← three .vexEvex; return some (← avx ops w (.vpadd n d a b))
   if let some n := bwdq "vpermi2" then
@@ -834,8 +945,6 @@ def readInstr (st : State) (pfx : List String) (mnemonic : String) (opds : List 
     throw s!"'a32' applies to movs, stos and loop only (elsewhere a 32-bit register in the address says it)"
   if let some i ← regularInstr ctx mn ops then return i
   if let some i ← avxInstr ctx mn ops then return i
-  if mn == "movq" || mn == "movd" then
-    throw s!"Kraken's syntax has no SSE2 '{mn}' (it has the VEX forms vmovq and vmovd)"
   throw s!"'{mnemonic}' is not an instruction of Kraken's syntax"
 
 end Graken.Nasm

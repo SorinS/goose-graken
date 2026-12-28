@@ -650,6 +650,9 @@ def elabAvxOp (stx : TSyntax `x64_avx_op) : X64ElabM Expr := withRef stx do
   | `(x64_avx_op| sha1msg1)    => mkXmmOp ``AvxOperation.sha1msg1
   | `(x64_avx_op| sha1msg2)    => mkXmmOp ``AvxOperation.sha1msg2
   | `(x64_avx_op| gf2p8mulb)   => pure (mkConst ``AvxOperation.gf2p8mulb)
+  | `(x64_avx_op| pmulhw)      => pure (mkConst ``AvxOperation.pmulhw)
+  | `(x64_avx_op| pmuludq)     => pure (mkConst ``AvxOperation.pmuludq)
+  | `(x64_avx_op| ptest)       => pure (mkConst ``AvxOperation.ptest)
   | _ =>
     let (stem, sfx) ← splitSuffixed stx
     match stem, sfx with
@@ -686,6 +689,8 @@ def elabAvxImmOp (stx : TSyntax `x64_avx_imm_op) : X64ElabM Expr := withRef stx 
   | `(x64_avx_imm_op| sha1rnds4) => mkXmmOp ``AvxOperation.sha1rnds4
   | `(x64_avx_imm_op| gf2p8affineqb) => pure (mkConst ``AvxOperation.gf2p8affineqb)
   | `(x64_avx_imm_op| gf2p8affineinvqb) => pure (mkConst ``AvxOperation.gf2p8affineinvqb)
+  | `(x64_avx_imm_op| pshufhw) => pure (mkConst ``AvxOperation.pshufhw)
+  | `(x64_avx_imm_op| pshuflw) => pure (mkConst ``AvxOperation.pshuflw)
   | _                          => throwError "invalid AVX immediate mnemonic"
 
 /-- Split a lane-suffixed packed mnemonic into its `(stem, laneWidth)` pair. The suffix of an unpack
@@ -694,8 +699,8 @@ def splitLaneSuffixed (stx : Syntax) : TermElabM (String × Width) := withRef st
   let (stem, sfx) ← splitSuffixed stx
   match sfx with
   | "b" | "bw"  => return (stem, .W8)
-  | "w" | "wd"  => return (stem, .W16)
-  | "d" | "dq"  => return (stem, .W32)
+  | "w" | "wd" | "wb" => return (stem, .W16)
+  | "d" | "dq" | "dw" => return (stem, .W32)
   | "q" | "qdq" => return (stem, .W64)
   | sfx => throwError "invalid lane width suffix '{sfx}'"
 
@@ -704,6 +709,16 @@ def elabAvxLaneOp : String → TermElabM Expr
   | "padd"    => pure (mkConst ``AvxOperation.padd)
   | "punpckl" => pure (mkConst ``AvxOperation.punpckl)
   | "punpckh" => pure (mkConst ``AvxOperation.punpckh)
+  | "psub"    => pure (mkConst ``AvxOperation.psub)
+  | "pmull"   => pure (mkConst ``AvxOperation.pmull)
+  | "pcmpeq"  => pure (mkConst ``AvxOperation.pcmpeq)
+  | "pcmpgt"  => pure (mkConst ``AvxOperation.pcmpgt)
+  | "pminu"   => pure (mkConst ``AvxOperation.pminu)
+  | "pmins"   => pure (mkConst ``AvxOperation.pmins)
+  | "pmaxu"   => pure (mkConst ``AvxOperation.pmaxu)
+  | "pmaxs"   => pure (mkConst ``AvxOperation.pmaxs)
+  | "packss"  => pure (mkConst ``AvxOperation.packss)
+  | "packus"  => pure (mkConst ``AvxOperation.packus)
   | stem      => throwError "invalid packed mnemonic '{stem}'"
 
 /-- The `AvxOperation` constructor for the stem of an `x64_avx3_lane_op`. -/
@@ -723,7 +738,32 @@ def elabAvxLaneImmOp : String → TermElabM Expr
 def elabSseShiftOp : String → TermElabM Expr
   | "psll" => pure (mkConst ``AvxOperation.psll)
   | "psrl" => pure (mkConst ``AvxOperation.psrl)
+  | "psra" => pure (mkConst ``AvxOperation.psra)
   | stem   => throwError "invalid packed shift mnemonic '{stem}'"
+
+/-- The lane widths `(n, m)` of a widening move's suffix (`bw`, `bd`, ...): from `n` bits to `m`. -/
+def evalExtendSuffix : String → TermElabM (Width × Width)
+  | "bw" => return (.W8, .W16) | "bd" => return (.W8, .W32) | "bq" => return (.W8, .W64)
+  | "wd" => return (.W16, .W32) | "wq" => return (.W16, .W64) | "dq" => return (.W32, .W64)
+  | sfx => throwError "invalid widening suffix '{sfx}'"
+
+/-- The scalar transfer width of SSE2 `movd` (`.W32`) or `movq` (`.W64`). -/
+def evalMovGpWidth (stx : TSyntax `x64_mov_gp_op) : TermElabM Width := withRef stx do
+  match stx with
+  | `(x64_mov_gp_op| movd) => pure .W32
+  | `(x64_mov_gp_op| movq) => pure .W64
+  | _                      => throwError "invalid SSE2 scalar move mnemonic"
+
+/-- The width of a general-purpose register or memory operand of a lane move (`pextr*`, `pinsr*`): a
+register of 32 bits (64 for `q`) or memory of the lane's width. -/
+def elabLaneGp (op : Syntax) (n : Width) (o : TSyntax `x64_operand) : X64ElabM (Expr × Width) := do
+  let isReg := match o with | `(x64_operand| $_:x64_reg) => true | _ => false
+  let (e, w) ← withOperandWidth (if isReg then none else some n) (elabRegOrMemOperand o)
+  let some w := evalWidth? w | throwErrorAt o "could not infer the operand's width"
+  let want := if isReg then (if n == .W64 then Width.W64 else .W32) else n
+  unless w == want do
+    throwErrorAt op "the general-purpose operand is {if isReg then "a register" else "memory"} of {want.bits} bits"
+  return (e, w)
 
 /-- The `AvxOperation` constructor for the stem of an `x64_avx_shift_op`. -/
 def elabAvxShiftOp : String → TermElabM Expr
@@ -1012,6 +1052,68 @@ def elabInstr (stx : TSyntax `x64_instr) : TermElabM Expr := withRef stx do
       mkAppWidth (mkConst ``AvxOperation.vmovIn) #[toExpr n, dst, src]
   | `(x64_instr| vzeroupper) =>
     pure (toExpr (Instr.avx .W64 .W128 .vzeroupper))
+  | `(x64_instr| $op:x64_sse_dq_shift_op $imm:x64_imm, $dst:x64_avx_operand) =>
+    mkAvxInstr do
+      let mk ← match op with
+        | `(x64_sse_dq_shift_op| pslldq) => pure (mkConst ``AvxOperation.pslldq)
+        | `(x64_sse_dq_shift_op| psrldq) => pure (mkConst ``AvxOperation.psrldq)
+        | _ => throwErrorAt op "invalid byte shift mnemonic"
+      let imm ← elabImm imm
+      let dst ← elabAvxRegOrMem dst
+      mkAppWidth mk #[dst, imm]
+  | `(x64_instr| $op:x64_pextr_op $imm:x64_imm, $src:x64_avx_reg, $dst:x64_operand) =>
+    let (_, n) ← splitLaneSuffixed op
+    mkAvxInstr (width? := some .W128) do
+      let imm ← elabImm imm
+      let src ← elabAvxReg src
+      let (dst, wd) ← elabLaneGp op n dst
+      mkAppWidth (mkConst ``AvxOperation.pextr) #[toExpr n, toExpr wd, dst, src, imm]
+  | `(x64_instr| $op:x64_pinsr_op $imm:x64_imm, $src:x64_operand, $dst:x64_avx_reg) =>
+    let (_, n) ← splitLaneSuffixed op
+    mkAvxInstr (width? := some .W128) do
+      let imm ← elabImm imm
+      let (src, ws) ← elabLaneGp op n src
+      let dst ← elabAvxReg dst
+      mkAppWidth (mkConst ``AvxOperation.pinsr) #[toExpr n, toExpr ws, dst, src, imm]
+  | `(x64_instr| $op:x64_pmov_op $src:x64_avx_operand, $dst:x64_avx_operand) =>
+    let (stem, sfx) ← splitSuffixed op
+    let (n, m) ← withRef op <| evalExtendSuffix sfx
+    mkAvxInstr do
+      let mk := mkConst (if stem == "pmovzx" then ``AvxOperation.pmovzx else ``AvxOperation.pmovsx)
+      let src ← withAvxOperandWidth .W128 (elabAvxRegOrMem src)
+      let dst ← elabAvxRegOrMem dst
+      mkAppWidth mk #[toExpr n, toExpr m, dst, src]
+  | `(x64_instr| pblendvb $src:x64_avx_operand, $dst:x64_avx_operand) =>
+    mkAvxInstr do
+      let src ← elabAvxRegOrMem src
+      let dst ← elabAvxRegOrMem dst
+      mkAppWidth (mkConst ``AvxOperation.pblendvb) #[dst, src]
+  | `(x64_instr| pblendvb $r0:x64_avx_reg, $src:x64_avx_operand, $dst:x64_avx_operand) =>
+    unless (← evalAvxReg r0) == ⟨.W128, .xmm .mm0⟩ do
+      throwErrorAt r0 "the implicit operand of pblendvb is %xmm0"
+    mkAvxInstr do
+      let src ← elabAvxRegOrMem src
+      let dst ← elabAvxRegOrMem dst
+      mkAppWidth (mkConst ``AvxOperation.pblendvb) #[dst, src]
+  | `(x64_instr| $op:x64_mov_gp_op $src:x64_avx_reg, $dst:x64_avx_reg) =>
+    let n ← evalMovGpWidth op
+    if n != .W64 then throwErrorAt op "movd takes no two xmm operands"
+    mkAvxInstr (width? := some .W128) do
+      let src ← elabAvxReg src
+      let dst ← elabAvxReg dst
+      mkAppWidth (mkConst ``AvxOperation.movq) #[dst, src]
+  | `(x64_instr| $op:x64_mov_gp_op $src:x64_avx_reg, $dst:x64_operand) =>
+    let n ← evalMovGpWidth op
+    mkAvxInstr (width? := some .W128) do
+      let src ← elabAvxReg src
+      let (dst, _) ← withOperandWidth (some n) (elabRegOrMemOperand dst)
+      mkAppWidth (mkConst ``AvxOperation.movOut) #[toExpr n, dst, src]
+  | `(x64_instr| $op:x64_mov_gp_op $src:x64_operand, $dst:x64_avx_reg) =>
+    let n ← evalMovGpWidth op
+    mkAvxInstr (width? := some .W128) do
+      let (src, _) ← withOperandWidth (some n) (elabRegOrMemOperand src)
+      let dst ← elabAvxReg dst
+      mkAppWidth (mkConst ``AvxOperation.movIn) #[toExpr n, dst, src]
   | `(x64_instr| $op:x64_xchg_op $op1:x64_operand, $op2:x64_operand) =>
     let width? ← evalSuffixWidth? op
     mkRegularInstr (width? := width?) do

@@ -357,6 +357,42 @@ inductive AvxOperation (w : AvxWidth)
   | gf2p8mulb (_ : AvxDst w) (src : AvxRegOrMem w)
   | gf2p8affineqb (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
   | gf2p8affineinvqb (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  -- More SSE2 to SSE4.2 integer operations. `pmull` is `pmullw` and `pmulld`; `pminu`, `pmins`, `pmaxu`,
+  -- `pmaxs` the unsigned and signed minima and maxima; `pcmpgt` compares signed lanes; `packss` and
+  -- `packus` narrow lanes of `n` bits (`wb` for 16, `dw` for 32) with signed or unsigned saturation.
+  | psub (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmull (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmulhw (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmuludq (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pcmpeq (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pcmpgt (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pminu (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmins (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmaxu (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | pmaxs (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | packss (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | packus (n : Width) (_ : AvxDst w) (src : AvxRegOrMem w)
+  | psra (n : Width) (_ : AvxDst w) (count : AvxShiftCount)
+  -- shifts of each 16-byte block by whole bytes
+  | pslldq (_ : AvxDst w) (imm : ConstExpr)
+  | psrldq (_ : AvxDst w) (imm : ConstExpr)
+  -- lane `imm` of `n` bits out of an xmm register, zero-extended to a 32- or 64-bit register or stored
+  -- (`w'` is `n` in memory), and into one from the low `n` bits of a register or from memory
+  | pextr (n : Width) {w'} (_ : Dst w') (src : AvxReg w) (imm : ConstExpr)
+  | pinsr (n : Width) {w'} (_ : AvxReg w) (src : RegOrMem w') (imm : ConstExpr)
+  -- lanes of `n` bits zero- or sign-extended to `m` bits; the source is as many low bytes of an xmm
+  -- register or of memory as the destination has lanes of `n` bits
+  | pmovzx (n m : Width) (_ : AvxDst w) (src : AvxRegOrMem .W128)
+  | pmovsx (n m : Width) (_ : AvxDst w) (src : AvxRegOrMem .W128)
+  -- `ptest a b` sets zf if `a & b` is zero and cf if `~a & b` is
+  | ptest (a : AvxRegOrMem w) (b : AvxRegOrMem w)
+  | pblendvb (_ : AvxDst w) (src : AvxRegOrMem w)  -- reads xmm0 implicitly
+  | pshufhw (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  | pshuflw (_ : AvxDst w) (src : AvxRegOrMem w) (imm : ConstExpr)
+  -- SSE2 `movd` (`n` 32 bits) and `movq` (64), which zero the rest of the xmm register up to bit 127
+  | movIn (n : Width) (_ : AvxReg w) (src : RegOrMem n)
+  | movOut (n : Width) (_ : Dst n) (src : AvxReg w)
+  | movq (_ : AvxReg w) (src : AvxReg w)
   deriving Repr, DecidableEq, Hashable, Lean.ToExpr
 
 inductive Instr

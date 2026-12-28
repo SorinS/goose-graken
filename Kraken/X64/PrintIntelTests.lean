@@ -90,7 +90,19 @@ run_meta do
     ("pdep %rcx, %rbx, %rax", "pdep rax, rbx, rcx"),
     ("blsmskl (%rsp), %eax", "blsmsk eax, DWORD PTR [rsp+0]"),
     ("crc32b (%rax), %rcx", "crc32 rcx, BYTE PTR [rax+0]"),
-    ("crc32w %dx, %ecx", "crc32 ecx, dx")
+    ("crc32w %dx, %ecx", "crc32 ecx, dx"),
+    ("pmovzxbw (%rax), %xmm3", "pmovzxbw xmm3, QWORD PTR [rax+0]"),
+    ("pmovzxbq (%rax), %xmm3", "pmovzxbq xmm3, WORD PTR [rax+0]"),
+    ("pmovsxwd %xmm5, %xmm6", "pmovsxwd xmm6, xmm5"),
+    ("pextrb $5, %xmm1, (%rax)", "pextrb BYTE PTR [rax+0], xmm1, 5"),
+    ("pextrw $3, %xmm2, %eax", "pextrw eax, xmm2, 3"),
+    ("pinsrq $1, (%rax), %xmm8", "pinsrq xmm8, QWORD PTR [rax+0], 1"),
+    ("pblendvb %xmm0, %xmm4, %xmm5", "pblendvb xmm5, xmm4, xmm0"),
+    ("pslldq $4, %xmm5", "pslldq xmm5, 4"),
+    ("movq %rax, %xmm5", "movq xmm5, rax"),
+    ("movd (%rax), %xmm2", "movd xmm2, DWORD PTR [rax+0]"),
+    ("movq %xmm8, (%rsp)", "movq QWORD PTR [rsp+0], xmm8"),
+    ("movq %xmm9, %xmm10", "movq xmm10, xmm9")
   ]
   for (att, expected) in cases do
     let got ← toIntel att

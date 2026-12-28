@@ -1,6 +1,6 @@
 -- Changed by Graken (Apache License 2.0, section 4(b); see NOTICE): the mandatory prefixes 66, F2 and F3, the
--- opcode maps 0F 38 and 0F 3A, VEX, and the rows of AES, PCLMULQDQ, SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT,
--- ADX, BMI1 and BMI2, after Doppio's rows.
+-- opcode maps 0F 38 and 0F 3A, VEX, and the rows of the SSE2 to SSE4.2 integer instructions, AES, PCLMULQDQ,
+-- SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, after Doppio's rows.
 module
 
 public import Kraken.X64.Syntax
@@ -382,9 +382,62 @@ def sseRMI (ok : Bool) (mk : AvxDst .W128 → AvxRegOrMem .W128 → ConstExpr �
     okA (mk (.avx (avxReg .W128 r)) (xrm .W128 m) i) rest
   else none
 
+/-- An SSE instruction `op xmm1, xmm2/m128` with lanes of `n` bits (`padd*`, ...), if `ok`. -/
+def sseLane (ok : Bool) (mk : Width → AvxDst .W128 → AvxRegOrMem .W128 → AvxOperation .W128) (n : Width)
+    (p : Prefixes) (bs : List Nat) : Out :=
+  sseRM ok (mk n) p bs
+
+/-- The shifts by an immediate of the groups `66 0F 71`, `72`, `73` (Graken): the register field picks the
+shift, the r/m operand is the register shifted (a memory operand is no instruction). -/
+def sseShiftGroup (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  if !p.sse66 then none else
+  (modrm p bs).bind fun (k, m, rest) =>
+  match m with
+  | .mem _ => none
+  | .reg x => (imm8 rest).bind fun (i, rest) =>
+    let d : AvxDst .W128 := .avx (avxReg .W128 x)
+    match k % 8, n with
+    | 2, n => okA (.psrl n d (.imm8 i)) rest
+    | 4, .W16 => okA (.psra .W16 d (.imm8 i)) rest
+    | 4, .W32 => okA (.psra .W32 d (.imm8 i)) rest
+    | 6, n => okA (.psll n d (.imm8 i)) rest
+    | 3, .W64 => okA (.psrldq d i) rest
+    | 7, .W64 => okA (.pslldq d i) rest
+    | _, _ => none
+
+/-- `pextr*` (map `0F 3A`): lane `i` of `n` bits of the register field's xmm register to a 32-bit register
+(64 bits for `q`) or to memory. -/
+def ssePextr (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    let x := avxReg .W128 r
+    match m, n with
+    | .reg g, .W64 => okA (.pextr .W64 (.reg (reg p .W64 g)) x i) rest
+    | .reg g, n => okA (.pextr n (w' := .W32) (.reg (reg p .W32 g)) x i) rest
+    | .mem a, n => okA (.pextr n (w' := n) (.mem a) x i) rest
+
+/-- `pinsr*`: lane `i` of `n` bits of the register field's xmm register from a 32-bit register (64 bits for
+`q`) or from memory. -/
+def ssePinsr (p : Prefixes) (n : Width) (bs : List Nat) : Out :=
+  (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+    let x := avxReg .W128 r
+    match m, n with
+    | .reg g, .W64 => okA (.pinsr .W64 x (.reg (reg p .W64 g)) i) rest
+    | .reg g, n => okA (.pinsr n (w' := .W32) x (.reg (reg p .W32 g)) i) rest
+    | .mem a, n => okA (.pinsr n (w' := n) x (.mem a) i) rest
+
 /-- **The map `0F 3A`** (Graken). -/
 def row0F3A (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   match op with
+  -- 66 0F 3A 0E /r ib  pblendw        66 0F 3A 0F /r ib  palignr
+  | 0x0E => sseRMI p.sse66 .pblendw p bs
+  | 0x0F => sseRMI p.sse66 .palignr p bs
+  -- 66 0F 3A 14 /r ib  pextrb r32/m8, xmm        15  pextrw r32/m16, xmm        16  pextrd, pextrq (REX.W)
+  | 0x14 => if p.sse66 then ssePextr p .W8 bs else none
+  | 0x15 => if p.sse66 then ssePextr p .W16 bs else none
+  | 0x16 => if p.opsize && p.rep == 0 then ssePextr p (if p.w then .W64 else .W32) bs else none
+  -- 66 0F 3A 20 /r ib  pinsrb xmm, r32/m8        22  pinsrd, pinsrq (REX.W)
+  | 0x20 => if p.sse66 then ssePinsr p .W8 bs else none
+  | 0x22 => if p.opsize && p.rep == 0 then ssePinsr p (if p.w then .W64 else .W32) bs else none
   -- 66 0F 3A 44 /r ib  pclmulqdq xmm1, xmm2/m128, imm8
   | 0x44 => sseRMI p.sse66 .pclmulqdq p bs
   -- NP 0F 3A CC /r ib  sha1rnds4 xmm1, xmm2/m128, imm8
@@ -398,7 +451,39 @@ def row0F3A (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
 
 /-- **The map `0F 38`** (Graken). -/
 def row0F38 (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  let e := p.sse66
   match op with
+  -- 66 0F 38 00 /r  pshufb        10  pblendvb (xmm0 implied)        17  ptest
+  | 0x00 => sseRM e .pshufb p bs
+  | 0x10 => sseRM e .pblendvb p bs
+  | 0x17 => sseRM e .ptest p bs
+  -- 66 0F 38 20..25  pmovsxbw, bd, bq, wd, wq, dq        30..35  pmovzx
+  | 0x20 => sseRM e (.pmovsx .W8 .W16) p bs
+  | 0x21 => sseRM e (.pmovsx .W8 .W32) p bs
+  | 0x22 => sseRM e (.pmovsx .W8 .W64) p bs
+  | 0x23 => sseRM e (.pmovsx .W16 .W32) p bs
+  | 0x24 => sseRM e (.pmovsx .W16 .W64) p bs
+  | 0x25 => sseRM e (.pmovsx .W32 .W64) p bs
+  | 0x30 => sseRM e (.pmovzx .W8 .W16) p bs
+  | 0x31 => sseRM e (.pmovzx .W8 .W32) p bs
+  | 0x32 => sseRM e (.pmovzx .W8 .W64) p bs
+  | 0x33 => sseRM e (.pmovzx .W16 .W32) p bs
+  | 0x34 => sseRM e (.pmovzx .W16 .W64) p bs
+  | 0x35 => sseRM e (.pmovzx .W32 .W64) p bs
+  -- 66 0F 38 29  pcmpeqq        2B  packusdw        37  pcmpgtq        40  pmulld
+  | 0x29 => sseLane e .pcmpeq .W64 p bs
+  | 0x2B => sseLane e .packus .W32 p bs
+  | 0x37 => sseLane e .pcmpgt .W64 p bs
+  | 0x40 => sseLane e .pmull .W32 p bs
+  -- 66 0F 38 38..3F  pminsb, pminsd, pminuw, pminud, pmaxsb, pmaxsd, pmaxuw, pmaxud
+  | 0x38 => sseLane e .pmins .W8 p bs
+  | 0x39 => sseLane e .pmins .W32 p bs
+  | 0x3A => sseLane e .pminu .W16 p bs
+  | 0x3B => sseLane e .pminu .W32 p bs
+  | 0x3C => sseLane e .pmaxs .W8 p bs
+  | 0x3D => sseLane e .pmaxs .W32 p bs
+  | 0x3E => sseLane e .pmaxu .W16 p bs
+  | 0x3F => sseLane e .pmaxu .W32 p bs
   -- NP 0F 38 C8..CD  sha1nexte, sha1msg1, sha1msg2, sha256rnds2 (xmm0 implied), sha256msg1, sha256msg2
   | 0xC8 => sseRM p.sseNP (fun d s => .sha1nexte d s) p bs
   | 0xC9 => sseRM p.sseNP (fun d s => .sha1msg1 d s) p bs
@@ -429,10 +514,110 @@ def row0F38 (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
     else none
   | _ => none
 
-/-- **The rows of the map `0F` that have a mandatory prefix** (Graken): tried before Doppio's rows of `0F`. -/
+/-- **The SSE rows of the map `0F`** (Graken): tried before Doppio's rows of `0F`. -/
 def sse0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   let v := p.width
+  let e := p.sse66
+  -- the store forms: the r/m operand is the destination, the register field the source
+  let store (ok : Bool) (mk : AvxDst .W128 → AvxRegOrMem .W128 → AvxOperation .W128) : Out :=
+    if ok then (modrm p bs).bind fun (r, m, rest) => okA (mk (xrm .W128 m) (.avx (avxReg .W128 r))) rest else none
   match op with
+  -- NP 0F 10/11  movups load/store        NP 0F 28/29  movaps load/store
+  | 0x10 => sseRM p.sseNP .movups p bs
+  | 0x11 => store p.sseNP .movups
+  | 0x28 => sseRM p.sseNP .movaps p bs
+  | 0x29 => store p.sseNP .movaps
+  -- 66 0F 60..6D  punpckl, packss, pcmpgt, packus, punpckh
+  | 0x60 => sseLane e .punpckl .W8 p bs
+  | 0x61 => sseLane e .punpckl .W16 p bs
+  | 0x62 => sseLane e .punpckl .W32 p bs
+  | 0x63 => sseLane e .packss .W16 p bs
+  | 0x64 => sseLane e .pcmpgt .W8 p bs
+  | 0x65 => sseLane e .pcmpgt .W16 p bs
+  | 0x66 => sseLane e .pcmpgt .W32 p bs
+  | 0x67 => sseLane e .packus .W16 p bs
+  | 0x68 => sseLane e .punpckh .W8 p bs
+  | 0x69 => sseLane e .punpckh .W16 p bs
+  | 0x6A => sseLane e .punpckh .W32 p bs
+  | 0x6B => sseLane e .packss .W32 p bs
+  | 0x6C => sseLane e .punpckl .W64 p bs
+  | 0x6D => sseLane e .punpckh .W64 p bs
+  -- 66 0F 6E /r  movd xmm, r/m32 (movq xmm, r/m64 with REX.W)
+  | 0x6E => if p.opsize && p.rep == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      let x := avxReg .W128 r
+      if p.w then okA (.movIn .W64 x (rmAt p .W64 m)) rest else okA (.movIn .W32 x (rmAt p .W32 m)) rest
+    else none
+  -- 66 0F 6F  movdqa        F3 0F 6F  movdqu  (loads)        66/F3 0F 7F  their stores
+  | 0x6F => if p.rep == 0xF3 && !p.opsize && !p.w then sseRM true .movdqu p bs else sseRM e .movdqa p bs
+  | 0x7F => if p.rep == 0xF3 && !p.opsize && !p.w then store true .movdqu else store e .movdqa
+  -- 66 0F 70 ib  pshufd        F3 0F 70 ib  pshufhw        F2 0F 70 ib  pshuflw
+  | 0x70 =>
+    if p.rep == 0xF3 && !p.opsize && !p.w then sseRMI true .pshufhw p bs
+    else if p.rep == 0xF2 && !p.opsize && !p.w then sseRMI true .pshuflw p bs
+    else sseRMI e .pshufd p bs
+  -- 66 0F 71/72/73 /n ib  the shifts by an immediate of words, dwords, quadwords (and bytes, 73 /3 /7)
+  | 0x71 => sseShiftGroup p .W16 bs
+  | 0x72 => sseShiftGroup p .W32 bs
+  | 0x73 => sseShiftGroup p .W64 bs
+  -- 66 0F 74..76  pcmpeqb, w, d
+  | 0x74 => sseLane e .pcmpeq .W8 p bs
+  | 0x75 => sseLane e .pcmpeq .W16 p bs
+  | 0x76 => sseLane e .pcmpeq .W32 p bs
+  -- 66 0F 7E /r  movd r/m32, xmm (movq r/m64 with REX.W)        F3 0F 7E /r  movq xmm, xmm/m64
+  | 0x7E =>
+    if p.opsize && p.rep == 0 then (modrm p bs).bind fun (r, m, rest) =>
+      let x := avxReg .W128 r
+      if p.w then okA (.movOut .W64 (rmAt p .W64 m) x) rest else okA (.movOut .W32 (rmAt p .W32 m) x) rest
+    else if p.rep == 0xF3 && !p.opsize && !p.w then (modrm p bs).bind fun (r, m, rest) =>
+      match m with
+      | .reg q => okA (.movq (avxReg .W128 r) (avxReg .W128 q)) rest
+      | .mem a => okA (.movIn .W64 (avxReg .W128 r) (.mem a)) rest
+    else none
+  -- 66 0F C4 /r ib  pinsrw xmm, r32/m16        66 0F C5 /r ib  pextrw r32, xmm
+  | 0xC4 => if e then ssePinsr p .W16 bs else none
+  | 0xC5 => if e then (modrm p bs).bind fun (r, m, rest) => (imm8 rest).bind fun (i, rest) =>
+      match m with
+      | .reg x => okA (.pextr .W16 (w' := .W32) (.reg (reg p .W32 r)) (avxReg .W128 x) i) rest
+      | .mem _ => none
+    else none
+  -- 66 0F D1..D3  psrlw, psrld, psrlq by xmm/m128        D4  paddq        D5  pmullw
+  | 0xD1 => sseRM e (fun d s => .psrl .W16 d (.regOrMem s)) p bs
+  | 0xD2 => sseRM e (fun d s => .psrl .W32 d (.regOrMem s)) p bs
+  | 0xD3 => sseRM e (fun d s => .psrl .W64 d (.regOrMem s)) p bs
+  | 0xD4 => sseLane e .padd .W64 p bs
+  | 0xD5 => sseLane e .pmull .W16 p bs
+  -- 66 0F D6 /r  movq xmm/m64, xmm
+  | 0xD6 => if e then (modrm p bs).bind fun (r, m, rest) =>
+      match m with
+      | .reg q => okA (.movq (avxReg .W128 q) (avxReg .W128 r)) rest
+      | .mem a => okA (.movOut .W64 (.mem a) (avxReg .W128 r)) rest
+    else none
+  -- 66 0F DA  pminub        DB  pand        DE  pmaxub        DF  pandn
+  | 0xDA => sseLane e .pminu .W8 p bs
+  | 0xDB => sseRM e .pand p bs
+  | 0xDE => sseLane e .pmaxu .W8 p bs
+  | 0xDF => sseRM e .pandn p bs
+  -- 66 0F E1, E2  psraw, psrad by xmm/m128        E5  pmulhw        EA  pminsw        EB  por        EE  pmaxsw
+  -- EF  pxor
+  | 0xE1 => sseRM e (fun d s => .psra .W16 d (.regOrMem s)) p bs
+  | 0xE2 => sseRM e (fun d s => .psra .W32 d (.regOrMem s)) p bs
+  | 0xE5 => sseRM e .pmulhw p bs
+  | 0xEA => sseLane e .pmins .W16 p bs
+  | 0xEB => sseRM e .por p bs
+  | 0xEE => sseLane e .pmaxs .W16 p bs
+  | 0xEF => sseRM e .pxor p bs
+  -- 66 0F F1..F3  psllw, pslld, psllq by xmm/m128        F4  pmuludq        F8..FB  psub        FC..FE  padd
+  | 0xF1 => sseRM e (fun d s => .psll .W16 d (.regOrMem s)) p bs
+  | 0xF2 => sseRM e (fun d s => .psll .W32 d (.regOrMem s)) p bs
+  | 0xF3 => sseRM e (fun d s => .psll .W64 d (.regOrMem s)) p bs
+  | 0xF4 => sseRM e .pmuludq p bs
+  | 0xF8 => sseLane e .psub .W8 p bs
+  | 0xF9 => sseLane e .psub .W16 p bs
+  | 0xFA => sseLane e .psub .W32 p bs
+  | 0xFB => sseLane e .psub .W64 p bs
+  | 0xFC => sseLane e .padd .W8 p bs
+  | 0xFD => sseLane e .padd .W16 p bs
+  | 0xFE => sseLane e .padd .W32 p bs
   -- F3 0F B8 /r  popcnt        F3 0F BC /r  tzcnt        F3 0F BD /r  lzcnt  (16 bits with 66)
   | 0xB8 => if p.rep == 0xF3 then (modrm p bs).bind fun (r, m, rest) => ok (.popcnt (reg p v r) (rmAt p v m)) rest
       else none

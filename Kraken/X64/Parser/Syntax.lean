@@ -253,6 +253,25 @@ declare_affixes avx_wdq extends avx_dq
 declare_affixes avx_bwdq extends avx_wdq
   | /-- 8-bit byte elements. -/                                           "b"
 
+declare_affixes avx_wd
+  | /-- 16-bit word elements. -/                                          "w"
+  | /-- 32-bit doubleword elements. -/                                    "d"
+
+declare_affixes avx_bwd extends avx_wd
+  | /-- 8-bit byte elements. -/                                           "b"
+
+declare_affixes avx_pack
+  | /-- 16-bit word elements, narrowed to bytes. -/                       "wb"
+  | /-- 32-bit doubleword elements, narrowed to words. -/                 "dw"
+
+declare_affixes avx_extend
+  | /-- Bytes widened to words. -/                                        "bw"
+  | /-- Bytes widened to doublewords. -/                                  "bd"
+  | /-- Bytes widened to quadwords. -/                                    "bq"
+  | /-- Words widened to doublewords. -/                                  "wd"
+  | /-- Words widened to quadwords. -/                                    "wq"
+  | /-- Doublewords widened to quadwords. -/                              "dq"
+
 declare_affixes avx_unpack
   | /-- 8-bit byte elements, interleaved into words. -/                   "bw"
   | /-- 16-bit word elements, interleaved into doublewords. -/            "wd"
@@ -437,6 +456,12 @@ syntax &"sha1msg1" : x64_avx_op
 syntax &"sha1msg2" : x64_avx_op
 /-- Multiply bytes in GF(2^8) (GFNI). -/
 syntax &"gf2p8mulb" : x64_avx_op
+/-- Multiply packed signed words, keeping the high halves (SSE2). -/
+syntax &"pmulhw" : x64_avx_op
+/-- Multiply the low unsigned doublewords of each quadword into quadwords (SSE2). -/
+syntax &"pmuludq" : x64_avx_op
+/-- Logical compare, setting zf and cf (SSE4.1). -/
+syntax &"ptest" : x64_avx_op
 
 /-- SSE/AVX vector instruction mnemonics taking an 8-bit immediate (`$imm, src, dst`). -/
 declare_syntax_cat x64_avx_imm_op (behavior := both)
@@ -456,6 +481,10 @@ syntax &"sha1rnds4" : x64_avx_imm_op
 syntax &"gf2p8affineqb" : x64_avx_imm_op
 /-- Affine transformation of the inverses of bytes in GF(2^8) (GFNI). -/
 syntax &"gf2p8affineinvqb" : x64_avx_imm_op
+/-- Shuffle the high words of each 16-byte block (SSE2). -/
+syntax &"pshufhw" : x64_avx_imm_op
+/-- Shuffle the low words of each 16-byte block (SSE2). -/
+syntax &"pshuflw" : x64_avx_imm_op
 
 /-- Lane-suffixed SSE 2-operand vector instruction mnemonics (`src, dst`). -/
 declare_syntax_cat x64_avx_lane_op (behavior := both)
@@ -465,6 +494,26 @@ syntax_affixed (suffixes := avx_bwdq) "padd" : x64_avx_lane_op
 syntax_affixed (suffixes := avx_unpack) "punpckl" : x64_avx_lane_op
 /-- Unpack and interleave the high-order elements of the destination and the source (SSE2). -/
 syntax_affixed (suffixes := avx_unpack) "punpckh" : x64_avx_lane_op
+/-- Subtract packed integers (SSE2). -/
+syntax_affixed (suffixes := avx_bwdq) "psub" : x64_avx_lane_op
+/-- Multiply packed integers, keeping the low halves (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_wd) "pmull" : x64_avx_lane_op
+/-- Compare packed integers for equality (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwdq) "pcmpeq" : x64_avx_lane_op
+/-- Compare packed signed integers for greater than (SSE2, SSE4.2). -/
+syntax_affixed (suffixes := avx_bwdq) "pcmpgt" : x64_avx_lane_op
+/-- Minimum of packed unsigned integers (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwd) "pminu" : x64_avx_lane_op
+/-- Minimum of packed signed integers (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwd) "pmins" : x64_avx_lane_op
+/-- Maximum of packed unsigned integers (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwd) "pmaxu" : x64_avx_lane_op
+/-- Maximum of packed signed integers (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwd) "pmaxs" : x64_avx_lane_op
+/-- Pack with signed saturation (SSE2). -/
+syntax_affixed (suffixes := avx_pack) "packss" : x64_avx_lane_op
+/-- Pack with unsigned saturation (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_pack) "packus" : x64_avx_lane_op
 
 /-- Lane-suffixed AVX 3-operand vector instruction mnemonics (`src2, src1, dst`). -/
 declare_syntax_cat x64_avx3_lane_op (behavior := both)
@@ -488,6 +537,39 @@ declare_syntax_cat x64_sse_shift_op (behavior := both)
 syntax_affixed (suffixes := avx_wdq) "psll" : x64_sse_shift_op
 /-- Shift packed data right logical (SSE2). -/
 syntax_affixed (suffixes := avx_wdq) "psrl" : x64_sse_shift_op
+/-- Shift packed data right arithmetic (SSE2). -/
+syntax_affixed (suffixes := avx_wd) "psra" : x64_sse_shift_op
+
+/-- SSE byte shift mnemonics (`$imm, dst`). -/
+declare_syntax_cat x64_sse_dq_shift_op (behavior := both)
+/-- Shift each 16-byte block left by bytes (SSE2). -/
+syntax &"pslldq" : x64_sse_dq_shift_op
+/-- Shift each 16-byte block right by bytes (SSE2). -/
+syntax &"psrldq" : x64_sse_dq_shift_op
+
+/-- Lane extraction mnemonics (`$imm, src, dst`). -/
+declare_syntax_cat x64_pextr_op (behavior := both)
+/-- Extract a lane to a general-purpose register or memory (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwdq) "pextr" : x64_pextr_op
+
+/-- Lane insertion mnemonics (`$imm, src, dst`). -/
+declare_syntax_cat x64_pinsr_op (behavior := both)
+/-- Insert a lane from a general-purpose register or memory (SSE2, SSE4.1). -/
+syntax_affixed (suffixes := avx_bwdq) "pinsr" : x64_pinsr_op
+
+/-- Widening move mnemonics (`src, dst`). -/
+declare_syntax_cat x64_pmov_op (behavior := both)
+/-- Zero-extend packed integers (SSE4.1). -/
+syntax_affixed (suffixes := avx_extend) "pmovzx" : x64_pmov_op
+/-- Sign-extend packed integers (SSE4.1). -/
+syntax_affixed (suffixes := avx_extend) "pmovsx" : x64_pmov_op
+
+/-- SSE2 32/64-bit transfer mnemonics (`movd`, `movq`). -/
+declare_syntax_cat x64_mov_gp_op (behavior := both)
+/-- Move doubleword between XMM and 32-bit GPR/memory (zeroing up to bit 127). -/
+syntax &"movd" : x64_mov_gp_op
+/-- Move quadword between XMM and 64-bit GPR/memory or XMM (zeroing up to bit 127). -/
+syntax &"movq" : x64_mov_gp_op
 
 /-- AVX packed shift mnemonics (`count, src, dst`). -/
 declare_syntax_cat x64_avx_shift_op (behavior := both)
@@ -670,6 +752,17 @@ syntax (priority := low) withPosition(x64_vmov_gp_op ppSpace lineEq x64_avx_reg 
 syntax withPosition(x64_vmov_gp_op ppSpace lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
 syntax withPosition(x64_vmov_gp_op ppSpace lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
 syntax &"vzeroupper" : x64_instr
+syntax withPosition(x64_sse_dq_shift_op ppSpace lineEq x64_imm ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(x64_pextr_op ppSpace lineEq x64_imm ", " lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
+syntax withPosition(x64_pinsr_op ppSpace lineEq x64_imm ", " lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
+syntax withPosition(x64_pmov_op ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(&"pblendvb" ppSpace lineEq x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+syntax withPosition(&"pblendvb" ppSpace lineEq x64_avx_reg ", "  x64_avx_operand ", " lineEq x64_avx_operand) : x64_instr
+-- Below the general-purpose `movq` (`x64_bin_op`): `movq $sym, %rax` also reads with `$sym` as an antiquotation
+-- of `x64_avx_reg`, and the general-purpose reading must win.
+syntax (priority := low) withPosition(x64_mov_gp_op ppSpace lineEq x64_avx_reg ", " lineEq x64_avx_reg) : x64_instr
+syntax (priority := low) withPosition(x64_mov_gp_op ppSpace lineEq x64_avx_reg ", " lineEq x64_operand) : x64_instr
+syntax (priority := low) withPosition(x64_mov_gp_op ppSpace lineEq x64_operand ", " lineEq x64_avx_reg) : x64_instr
 syntax withPosition(x64_xchg_op ppSpace lineEq x64_operand ", " lineEq x64_operand) : x64_instr
 syntax withPosition(x64_rorx_op ppSpace lineEq x64_operand ", " lineEq x64_operand ", " lineEq x64_reg) : x64_instr
 syntax withPosition(x64_bmi2_shift_op ppSpace lineEq x64_reg ", " lineEq x64_operand ", " lineEq x64_reg) : x64_instr

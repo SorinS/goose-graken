@@ -776,8 +776,14 @@ default rel
     vmovaps yword [rdi+rsi*4+8], ymm1
     pshufd xmm3, xmm2, 1
     pshufd xmm3, oword [rdi+rsi*4+8], 1
+    pshufb xmm2, xmm1
+    pshufb xmm2, oword [rdi+rsi*4+8]
     paddd xmm2, xmm1
     paddd xmm2, oword [rdi+rsi*4+8]
+    palignr xmm3, xmm2, 1
+    palignr xmm3, oword [rdi+rsi*4+8], 1
+    pblendw xmm3, xmm2, 1
+    pblendw xmm3, oword [rdi+rsi*4+8], 1
     vzeroupper
     crc32 ebx, al
     crc32 ebx, byte [rdi+rsi*4+8]
@@ -799,6 +805,12 @@ default rel
     vmovq rbx, xmm1
     vmovq qword [rdi+rsi*4+8], xmm1
     vmovq xmm2, xmm1
+    sha256rnds2 xmm3, xmm2, xmm0
+    sha256rnds2 xmm3, oword [rdi+rsi*4+8], xmm0
+    sha256msg1 xmm2, xmm1
+    sha256msg1 xmm2, oword [rdi+rsi*4+8]
+    sha256msg2 xmm2, xmm1
+    sha256msg2 xmm2, oword [rdi+rsi*4+8]
     vpaddd xmm3, xmm2, xmm1
     vpaddd xmm3, xmm2, oword [rdi+rsi*4+8]
     vpsrld xmm3, xmm2, 1
@@ -1062,5 +1074,134 @@ default rel
     pext edx, ebx, dword [rdi+rsi*4+8]
     pext rdx, rbx, rax
     pext rdx, rbx, qword [rdi+rsi*4+8]
+    psubb xmm2, xmm1
+    psubb xmm2, oword [rdi+rsi*4+8]
+    psubw xmm2, xmm1
+    psubw xmm2, oword [rdi+rsi*4+8]
+    psubd xmm2, xmm1
+    psubd xmm2, oword [rdi+rsi*4+8]
+    psubq xmm2, xmm1
+    psubq xmm2, oword [rdi+rsi*4+8]
+    pmullw xmm2, xmm1
+    pmullw xmm2, oword [rdi+rsi*4+8]
+    pmulld xmm2, xmm1
+    pmulld xmm2, oword [rdi+rsi*4+8]
+    pmulhw xmm2, xmm1
+    pmulhw xmm2, oword [rdi+rsi*4+8]
+    pmuludq xmm2, xmm1
+    pmuludq xmm2, oword [rdi+rsi*4+8]
+    pcmpeqb xmm2, xmm1
+    pcmpeqb xmm2, oword [rdi+rsi*4+8]
+    pcmpeqw xmm2, xmm1
+    pcmpeqw xmm2, oword [rdi+rsi*4+8]
+    pcmpeqd xmm2, xmm1
+    pcmpeqd xmm2, oword [rdi+rsi*4+8]
+    pcmpeqq xmm2, xmm1
+    pcmpeqq xmm2, oword [rdi+rsi*4+8]
+    pcmpgtb xmm2, xmm1
+    pcmpgtb xmm2, oword [rdi+rsi*4+8]
+    pcmpgtw xmm2, xmm1
+    pcmpgtw xmm2, oword [rdi+rsi*4+8]
+    pcmpgtd xmm2, xmm1
+    pcmpgtd xmm2, oword [rdi+rsi*4+8]
+    pcmpgtq xmm2, xmm1
+    pcmpgtq xmm2, oword [rdi+rsi*4+8]
+    pminub xmm2, xmm1
+    pminub xmm2, oword [rdi+rsi*4+8]
+    pminuw xmm2, xmm1
+    pminuw xmm2, oword [rdi+rsi*4+8]
+    pminud xmm2, xmm1
+    pminud xmm2, oword [rdi+rsi*4+8]
+    pminsb xmm2, xmm1
+    pminsb xmm2, oword [rdi+rsi*4+8]
+    pminsw xmm2, xmm1
+    pminsw xmm2, oword [rdi+rsi*4+8]
+    pminsd xmm2, xmm1
+    pminsd xmm2, oword [rdi+rsi*4+8]
+    pmaxub xmm2, xmm1
+    pmaxub xmm2, oword [rdi+rsi*4+8]
+    pmaxuw xmm2, xmm1
+    pmaxuw xmm2, oword [rdi+rsi*4+8]
+    pmaxud xmm2, xmm1
+    pmaxud xmm2, oword [rdi+rsi*4+8]
+    pmaxsb xmm2, xmm1
+    pmaxsb xmm2, oword [rdi+rsi*4+8]
+    pmaxsw xmm2, xmm1
+    pmaxsw xmm2, oword [rdi+rsi*4+8]
+    pmaxsd xmm2, xmm1
+    pmaxsd xmm2, oword [rdi+rsi*4+8]
+    packsswb xmm2, xmm1
+    packsswb xmm2, oword [rdi+rsi*4+8]
+    packssdw xmm2, xmm1
+    packssdw xmm2, oword [rdi+rsi*4+8]
+    packuswb xmm2, xmm1
+    packuswb xmm2, oword [rdi+rsi*4+8]
+    packusdw xmm2, xmm1
+    packusdw xmm2, oword [rdi+rsi*4+8]
+    psraw xmm2, 1
+    psraw xmm2, xmm1
+    psraw xmm2, oword [rdi+rsi*4+8]
+    psrad xmm2, 1
+    psrad xmm2, xmm1
+    psrad xmm2, oword [rdi+rsi*4+8]
+    pslldq xmm2, 1
+    psrldq xmm2, 1
+    pextrb edx, xmm2, 1
+    pextrb byte [rdi+rsi*4+8], xmm2, 1
+    pinsrb xmm3, ebx, 1
+    pinsrb xmm3, byte [rdi+rsi*4+8], 1
+    pextrw edx, xmm2, 1
+    pextrw word [rdi+rsi*4+8], xmm2, 1
+    pinsrw xmm3, ebx, 1
+    pinsrw xmm3, word [rdi+rsi*4+8], 1
+    pextrd edx, xmm2, 1
+    pextrd dword [rdi+rsi*4+8], xmm2, 1
+    pinsrd xmm3, ebx, 1
+    pinsrd xmm3, dword [rdi+rsi*4+8], 1
+    pextrq rdx, xmm2, 1
+    pextrq qword [rdi+rsi*4+8], xmm2, 1
+    pinsrq xmm3, rbx, 1
+    pinsrq xmm3, qword [rdi+rsi*4+8], 1
+    pmovzxbw xmm2, xmm1
+    pmovzxbw xmm2, qword [rdi+rsi*4+8]
+    pmovzxbd xmm2, xmm1
+    pmovzxbd xmm2, dword [rdi+rsi*4+8]
+    pmovzxbq xmm2, xmm1
+    pmovzxbq xmm2, word [rdi+rsi*4+8]
+    pmovzxwd xmm2, xmm1
+    pmovzxwd xmm2, qword [rdi+rsi*4+8]
+    pmovzxwq xmm2, xmm1
+    pmovzxwq xmm2, dword [rdi+rsi*4+8]
+    pmovzxdq xmm2, xmm1
+    pmovzxdq xmm2, qword [rdi+rsi*4+8]
+    pmovsxbw xmm2, xmm1
+    pmovsxbw xmm2, qword [rdi+rsi*4+8]
+    pmovsxbd xmm2, xmm1
+    pmovsxbd xmm2, dword [rdi+rsi*4+8]
+    pmovsxbq xmm2, xmm1
+    pmovsxbq xmm2, word [rdi+rsi*4+8]
+    pmovsxwd xmm2, xmm1
+    pmovsxwd xmm2, qword [rdi+rsi*4+8]
+    pmovsxwq xmm2, xmm1
+    pmovsxwq xmm2, dword [rdi+rsi*4+8]
+    pmovsxdq xmm2, xmm1
+    pmovsxdq xmm2, qword [rdi+rsi*4+8]
+    ptest xmm2, xmm1
+    ptest xmm2, oword [rdi+rsi*4+8]
+    pblendvb xmm3, xmm2, xmm0
+    pblendvb xmm3, oword [rdi+rsi*4+8], xmm0
+    pshufhw xmm3, xmm2, 1
+    pshufhw xmm3, oword [rdi+rsi*4+8], 1
+    pshuflw xmm3, xmm2, 1
+    pshuflw xmm3, oword [rdi+rsi*4+8], 1
+    movd xmm2, eax
+    movd xmm2, dword [rdi+rsi*4+8]
+    movd ebx, xmm1
+    movd dword [rdi+rsi*4+8], xmm1
+    movq xmm2, rax
+    movq xmm2, qword [rdi+rsi*4+8]
+    movq rbx, xmm1
+    movq qword [rdi+rsi*4+8], xmm1
+    movq xmm2, xmm1
     jrcxz L
 L:

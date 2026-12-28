@@ -28,8 +28,8 @@ bswap ax
 sete eax
 ret 8
 movsd xmm0, xmm1
-movq xmm1, rax
-movd xmm0, eax
+pextrb rax, xmm0, 1
+pcmpestri xmm0, xmm1, 0
 lock add [rax], eax
 syscall
 mov eax, $0f

@@ -336,6 +336,23 @@ match o with
   | .avx r => ret (s.zmms.get r) s
   | .mem a => s.loadAvx ((a.interp s.regs p).zeroExtend _) w ret checkAlign
 
+/-- The source of an instruction that uses the low `k` bits of an xmm register or `k` bits of memory
+(`pmovzx`, `pmovsx`, `vpbroadcast`): the register's value, or the `k` bits of memory (8, 16, 32, 64, else
+128) zero-extended. A memory source reads no more bytes than the instruction uses, without an alignment
+check. -/
+def AvxRegOrMem.interpPart [Labels] [AddressSize] (o : AvxRegOrMem .W128) (k : Nat) (s : MachineData)
+    (p : Std.Rco Int64) (ret : BitVec 128 → MachineData → Effects) : Effects :=
+  match o with
+  | .avx r => ret (s.zmms.get r) s
+  | .mem a =>
+    let addr := (a.interp s.regs p).zeroExtend 64
+    match k with
+    | 8 => s.load addr .W8 (fun v s => ret (v.zeroExtend _) s)
+    | 16 => s.load addr .W16 (fun v s => ret (v.zeroExtend _) s)
+    | 32 => s.load addr .W32 (fun v s => ret (v.zeroExtend _) s)
+    | 64 => s.load addr .W64 (fun v s => ret (v.zeroExtend _) s)
+    | _ => s.loadAvx addr .W128 ret
+
 @[kstep]
 def MachineData.setReg (s : MachineData) {w} (r : Reg w) (v : w.type) : MachineData :=
   { s with regs := s.regs.set r v }
@@ -1157,6 +1174,102 @@ match i with
     src.interp s p (checkAlign := true) (fun m s =>
     dst.interp s p (fun a s =>
       s.setAvxLegacy dst (a.gf2p8affine m ((imm.interp! p).toBitVec.take 8) true) p next))
+  -- The destination is `SRC1` (`a`), the source `SRC2` (`b`).
+  | .psub n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (· - ·) a b) p next))
+  | .pmull n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (· * ·) a b) p next))
+  | .pmulhw dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp .W16
+        (fun x y => BitVec.ofInt 16 ((x.toInt * y.toInt) >>> 16)) a b) p next))
+  | .pmuludq dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.mulEvenDwords b) p next))
+  | .pcmpeq n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth
+        (fun x y => if x == y then BitVec.allOnes _ else 0) a b) p next))
+  | .pcmpgt n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth
+        (fun x y => if y.slt x then BitVec.allOnes _ else 0) a b) p next))
+  | .pminu n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.ult y then x else y) a b) p next))
+  | .pmins n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.slt y then x else y) a b) p next))
+  | .pmaxu n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.ult x then x else y) a b) p next))
+  | .pmaxs n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then x else y) a b) p next))
+  | .packss n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.pack n.bits true a b) p next))
+  | .packus n dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (BitVec.pack n.bits false a b) p next))
+  -- A count of at least the lane width fills each lane with its sign.
+  | .psra n dst count =>
+    count.interp s p (checkAlign := true) (fun c s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.mapLanes n.toLaneWidth (·.sshiftRight c)) p next))
+  | .pslldq dst imm =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.byteShiftLeft ((imm.interp! p).toBitVec.take 8).toNat) p next)
+  | .psrldq dst imm =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.byteShiftRight ((imm.interp! p).toBitVec.take 8).toNat) p next)
+  -- The lane index is the immediate modulo the lanes of an xmm register.
+  | .pextr n dst src imm =>
+    let i := ((imm.interp! p).toBitVec.take 8).toNat % (128 / n.bits)
+    s.set dst (((s.zmms.get src).lane n.bits i).zeroExtend _) p next
+  | .pinsr n dst src imm =>
+    src.interp s p (fun v s =>
+      let i := ((imm.interp! p).toBitVec.take 8).toNat % (128 / n.bits)
+      next (s.setAvxLegacyReg dst ((s.zmms.get dst).insertLane n.bits i (v.take n.bits))))
+  | .pmovzx n m dst src =>
+    src.interpPart (w.bits / m.bits * n.bits) s p (fun v s =>
+      s.setAvxLegacy dst (BitVec.extendLanes w.bits n.bits m.bits false v) p next)
+  | .pmovsx n m dst src =>
+    src.interpPart (w.bits / m.bits * n.bits) s p (fun v s =>
+      s.setAvxLegacy dst (BitVec.extendLanes w.bits n.bits m.bits true v) p next)
+  | .ptest a b =>
+    b.interp s p (checkAlign := true) (fun y s =>
+    a.interp s p (fun x s =>
+      let cf := (~~~x &&& y) == 0
+      let zf := (x &&& y) == 0
+      next { s with status := { cf, pf := false, af := false, zf, sf := false, of := false } }))
+  | .pblendvb dst src =>
+    src.interp s p (checkAlign := true) (fun b s =>
+    dst.interp s p (fun a s =>
+      s.setAvxLegacy dst (a.blendBytes b ((s.zmms.get512 .mm0).setWidth _)) p next))
+  | .pshufhw dst src imm =>
+    src.interp s p (checkAlign := true) (fun a s =>
+      s.setAvxLegacy dst (a.shuffleHighWords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .pshuflw dst src imm =>
+    src.interp s p (checkAlign := true) (fun a s =>
+      s.setAvxLegacy dst (a.shuffleLowWords ((imm.interp! p).toBitVec.take 8)) p next)
+  | .movIn _ dst src => src.interp s p (fun v s => next (s.setAvxLegacyReg dst (v.zeroExtend _)))
+  | .movOut n dst src => s.set dst ((s.zmms.get src).take n.bits) p next
+  | .movq dst src => next (s.setAvxLegacyReg dst (((s.zmms.get src).take 64).zeroExtend _))
 
 @[kstep]
 def Instr.interp [Labels]

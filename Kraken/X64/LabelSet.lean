@@ -66,9 +66,13 @@ def AvxOperation.usedLabels {w} : AvxOperation w → List Label
   | .vmovdqu d m | .sha256rnds2 d m | .sha256msg1 d m
   | .sha256msg2 d m | .vmovdqu32 d m | .vmovdqa32 d m
   | .aesenc d m | .aesenclast d m | .aesdec d m | .aesdeclast d m | .aesimc d m
-  | .sha1nexte d m | .sha1msg1 d m | .sha1msg2 d m | .gf2p8mulb d m => d.usedLabels ++ m.usedLabels
+  | .sha1nexte d m | .sha1msg1 d m | .sha1msg2 d m | .gf2p8mulb d m
+  | .psub _ d m | .pmull _ d m | .pmulhw d m | .pmuludq d m | .pcmpeq _ d m | .pcmpgt _ d m
+  | .pminu _ d m | .pmins _ d m | .pmaxu _ d m | .pmaxs _ d m | .packss _ d m | .packus _ d m
+  | .pmovzx _ _ d m | .pmovsx _ _ d m | .ptest d m | .pblendvb d m => d.usedLabels ++ m.usedLabels
   | .pshufd d m i | .palignr d m i | .pblendw d m i | .vpror _ d m i | .pclmulqdq d m i
-  | .aeskeygenassist d m i | .sha1rnds4 d m i | .gf2p8affineqb d m i | .gf2p8affineinvqb d m i =>
+  | .aeskeygenassist d m i | .sha1rnds4 d m i | .gf2p8affineqb d m i | .gf2p8affineinvqb d m i
+  | .pshufhw d m i | .pshuflw d m i =>
     d.usedLabels ++ m.usedLabels ++ i.usedLabels
   | .vpadd _ d m₁ m₂ | .vpshufb d m₁ m₂ | .vpermi2 _ d m₁ m₂
   | .vpand d m₁ m₂ | .vpandn d m₁ m₂ | .vpor d m₁ m₂ | .vpxor d m₁ m₂
@@ -76,7 +80,13 @@ def AvxOperation.usedLabels {w} : AvxOperation w → List Label
     d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels
   | .vpternlogd d m₁ m₂ i | .vshufps d m₁ m₂ i | .vinserti64x4 d m₁ m₂ i | .vperm2i128 d m₁ m₂ i =>
     d.usedLabels ++ m₁.usedLabels ++ m₂.usedLabels ++ i.usedLabels
-  | .psll _ d c | .psrl _ d c => d.usedLabels ++ c.usedLabels
+  | .psll _ d c | .psrl _ d c | .psra _ d c => d.usedLabels ++ c.usedLabels
+  | .pslldq d i | .psrldq d i => d.usedLabels ++ i.usedLabels
+  | .pextr _ d _ i => d.usedLabels ++ i.usedLabels
+  | .pinsr _ _ m i => m.usedLabels ++ i.usedLabels
+  | .movIn _ _ m => m.usedLabels
+  | .movOut _ d _ => d.usedLabels
+  | .movq _ _ => []
   | .vpsll _ d m c | .vpsrl _ d m c => d.usedLabels ++ m.usedLabels ++ c.usedLabels
   | .vmovIn _ _ m => m.usedLabels
   | .vmovOut _ d _ => d.usedLabels

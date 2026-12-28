@@ -238,6 +238,26 @@ def laneSuffix : Width → String | .W8 => "b" | .W16 => "w" | .W32 => "d" | .W6
 /-- The mnemonic suffix of an unpack of `n`-bit lanes: the lane width, then that of a pair of lanes. -/
 def unpackSuffix : Width → String | .W8 => "bw" | .W16 => "wd" | .W32 => "dq" | .W64 => "qdq"
 
+/-- The mnemonic suffix of a pack of `n`-bit lanes into lanes of half the width (`wb`, `dw`). -/
+def packSuffix : Width → String | .W16 => "wb" | .W32 => "dw" | n => laneSuffix n
+
+/-- The mnemonic suffix of a widening move from `n`-bit lanes to `m`-bit lanes (`bw`, ..., `dq`). -/
+def extendSuffix (n m : Width) : String := laneSuffix n ++ laneSuffix m
+
+/-- The mnemonic of an SSE2 move between an xmm register and 32 or 64 bits elsewhere. -/
+def movName (n : Width) : String := if n == .W32 then "movd" else "movq"
+
+/-- A vector operand of an instruction that reads `bits` of it: a memory operand is printed with the size
+of what is read (`QWORD PTR` for the 64 bits of `pmovzxbw`). -/
+def AvxRegOrMem.toStrBits {w} (rm : AvxRegOrMem w) (bits : Nat) (addr_w : Width := .W64) : String :=
+  match rm with
+  | .avx r => toString r
+  | .mem a =>
+    let size := match bits with
+      | 8 => "BYTE" | 16 => "WORD" | 32 => "DWORD" | 64 => "QWORD" | 128 => "XMMWORD" | 256 => "YMMWORD"
+      | _ => "ZMMWORD"
+    s!"{size} PTR {a.toStr addr_w}"
+
 def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : String := match op with
   | .movups dst src => s!"movups {dst.toStr addr_w}, {src.toStr addr_w}"
   | .vmovups dst src => s!"vmovups {dst.toStr addr_w}, {src.toStr addr_w}"
@@ -312,6 +332,34 @@ def AvxOperation.toStr {w} (op : AvxOperation w) (addr_w : Width := .W64) : Stri
     s!"gf2p8affineqb {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
   | .gf2p8affineinvqb dst src imm =>
     s!"gf2p8affineinvqb {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .psub n dst src => s!"psub{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmull n dst src => s!"pmull{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmulhw dst src => s!"pmulhw {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmuludq dst src => s!"pmuludq {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pcmpeq n dst src => s!"pcmpeq{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pcmpgt n dst src => s!"pcmpgt{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pminu n dst src => s!"pminu{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmins n dst src => s!"pmins{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmaxu n dst src => s!"pmaxu{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .pmaxs n dst src => s!"pmaxs{laneSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .packss n dst src => s!"packss{packSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .packus n dst src => s!"packus{packSuffix n} {dst.toStr addr_w}, {src.toStr addr_w}"
+  | .psra n dst count => s!"psra{laneSuffix n} {dst.toStr addr_w}, {count.toStr addr_w}"
+  | .pslldq dst imm => s!"pslldq {dst.toStr addr_w}, {imm.toImmStr}"
+  | .psrldq dst imm => s!"psrldq {dst.toStr addr_w}, {imm.toImmStr}"
+  | .pextr n dst src imm => s!"pextr{laneSuffix n} {dst.toStr addr_w}, {src}, {imm.toImmStr}"
+  | .pinsr n dst src imm => s!"pinsr{laneSuffix n} {dst}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .pmovzx n m dst src =>
+    s!"pmovzx{extendSuffix n m} {dst.toStr addr_w}, {src.toStrBits (w.bits / m.bits * n.bits) addr_w}"
+  | .pmovsx n m dst src =>
+    s!"pmovsx{extendSuffix n m} {dst.toStr addr_w}, {src.toStrBits (w.bits / m.bits * n.bits) addr_w}"
+  | .ptest a b => s!"ptest {a.toStr addr_w}, {b.toStr addr_w}"
+  | .pblendvb dst src => s!"pblendvb {dst.toStr addr_w}, {src.toStr addr_w}, xmm0"
+  | .pshufhw dst src imm => s!"pshufhw {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .pshuflw dst src imm => s!"pshuflw {dst.toStr addr_w}, {src.toStr addr_w}, {imm.toImmStr}"
+  | .movIn n dst src => s!"{movName n} {dst}, {src.toStr addr_w}"
+  | .movOut n dst src => s!"{movName n} {dst.toStr addr_w}, {src}"
+  | .movq dst src => s!"movq {dst}, {src}"
 instance {w} : ToString (Operation w) where toString op := op.toStr
 
 instance : ToString Instr where

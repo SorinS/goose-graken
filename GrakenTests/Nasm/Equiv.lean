@@ -179,7 +179,7 @@ def allowedTexts : IO (List String × List String) := do
 /--
 info: no AT&T instance: [jmpq *r64, jmpq *m64, callq *r64, callq *m64, .align imm]
 ---
-info: allowed list: 1060 of 1060 read the same
+info: allowed list: 1201 of 1201 read the same
 -/
 #guard_msgs in
 run_meta do
@@ -219,7 +219,7 @@ def corpusTexts : IO (List (String × String)) := do
   return (out.qsort (·.1 < ·.1)).toList
 
 /--
-info: Kraken's hardware corpus: 160 of 162 read the same
+info: Kraken's hardware corpus: 176 of 178 read the same
   reader-refuses: Kraken/X64/Test/asm/test_addb_imm_truncate.S: line 2: the immediate 65280 does not fit 8 bits
   no-nasm: Kraken/X64/Test/asm/test_rip_offset.S: a numeric RIP-relative displacement: nasm has no rip register, and [rel n] is absolute
 -/

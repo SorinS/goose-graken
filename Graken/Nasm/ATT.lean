@@ -226,6 +226,32 @@ def avxOperation {w} (aw : Width) (op : AvxOperation w) : String :=
   | .gf2p8mulb d x => two "gf2p8mulb" d x
   | .gf2p8affineqb d x i => s!"gf2p8affineqb ${const i}, {avxRm aw x}, {avxRm aw d}"
   | .gf2p8affineinvqb d x i => s!"gf2p8affineinvqb ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .psub n d x => two s!"psub{laneSuffix n}" d x
+  | .pmull n d x => two s!"pmull{laneSuffix n}" d x
+  | .pmulhw d x => two "pmulhw" d x
+  | .pmuludq d x => two "pmuludq" d x
+  | .pcmpeq n d x => two s!"pcmpeq{laneSuffix n}" d x
+  | .pcmpgt n d x => two s!"pcmpgt{laneSuffix n}" d x
+  | .pminu n d x => two s!"pminu{laneSuffix n}" d x
+  | .pmins n d x => two s!"pmins{laneSuffix n}" d x
+  | .pmaxu n d x => two s!"pmaxu{laneSuffix n}" d x
+  | .pmaxs n d x => two s!"pmaxs{laneSuffix n}" d x
+  | .packss n d x => two s!"packss{packSuffix n}" d x
+  | .packus n d x => two s!"packus{packSuffix n}" d x
+  | .psra n d c => s!"psra{laneSuffix n} {avxCount aw c}, {avxRm aw d}"
+  | .pslldq d i => s!"pslldq ${const i}, {avxRm aw d}"
+  | .psrldq d i => s!"psrldq ${const i}, {avxRm aw d}"
+  | .pextr n d x i => s!"pextr{laneSuffix n} ${const i}, {avxReg x}, {rm aw d}"
+  | .pinsr n d x i => s!"pinsr{laneSuffix n} ${const i}, {rm aw x}, {avxReg d}"
+  | .pmovzx n m d x => s!"pmovzx{extendSuffix n m} {avxRm aw x}, {avxRm aw d}"
+  | .pmovsx n m d x => s!"pmovsx{extendSuffix n m} {avxRm aw x}, {avxRm aw d}"
+  | .ptest a b => two "ptest" a b
+  | .pblendvb d x => s!"pblendvb %xmm0, {avxRm aw x}, {avxRm aw d}"
+  | .pshufhw d x i => s!"pshufhw ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .pshuflw d x i => s!"pshuflw ${const i}, {avxRm aw x}, {avxRm aw d}"
+  | .movIn n d x => s!"{movName n} {rm aw x}, {avxReg d}"
+  | .movOut n d x => s!"{movName n} {avxReg x}, {rm aw d}"
+  | .movq d x => s!"movq {avxReg x}, {avxReg d}"
 
 /-- **The AT&T line of an instruction, in AsmRead's conventions.** -/
 def attLine : Instr → String

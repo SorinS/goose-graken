@@ -242,12 +242,12 @@ ret 8
 movsd xmm0, xmm1
   nasm: assembles it
   reader: 'movsd' with operands is not the string instruction (Kraken has no SSE 'movsd')
-movq xmm1, rax
+pextrb rax, xmm0, 1
   nasm: assembles it
-  reader: Kraken's syntax has no SSE2 'movq' (it has the VEX forms vmovq and vmovd)
-movd xmm0, eax
+  reader: the general-purpose register of 'pextrb' is a 32-bit register
+pcmpestri xmm0, xmm1, 0
   nasm: assembles it
-  reader: Kraken's syntax has no SSE2 'movd' (it has the VEX forms vmovq and vmovd)
+  reader: 'pcmpestri' is not an instruction of Kraken's syntax
 lock add [rax], eax
   nasm: assembles it
   reader: the prefix 'lock' is not supported (Kraken's syntax has rep and a 32-bit address size only)

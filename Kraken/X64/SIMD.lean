@@ -228,6 +228,64 @@ def _root_.BitVec.permute2Halves (a b : BitVec 256) (imm : BitVec 8) : BitVec 25
       | 0 => a0 | 1 => a1 | 2 => b0 | _ => b1
   .ofBitVec128x2 (pick (imm.extractLsb' 0 4), pick (imm.extractLsb' 4 4))
 
+/-- Each 64-bit lane: the product of the low dwords of the lanes of `a` and `b`, unsigned (`pmuludq`). -/
+def _root_.BitVec.mulEvenDwords {w : Nat} (a b : BitVec w) : BitVec w :=
+  BitVec.ofLanes w 64 fun i => BitVec.ofNat 64 ((a.lane 32 (2 * i)).toNat * (b.lane 32 (2 * i)).toNat)
+
+/-- `x`, a signed number of `c` bits, saturated to `d` bits: signed, or unsigned when not `signed`. -/
+def _root_.BitVec.saturate {c : Nat} (d : Nat) (signed : Bool) (x : BitVec c) : BitVec d :=
+  let lo : Int := if signed then -(2 ^ (d - 1)) else 0
+  let hi : Int := if signed then 2 ^ (d - 1) - 1 else 2 ^ d - 1
+  BitVec.ofInt d (max lo (min hi x.toInt))
+
+/-- The signed lanes of `c` bits of `a` and then of `b` narrowed to `c / 2` bits with saturation, within
+each 16-byte block: the block's lanes of `a` fill its low half, those of `b` its high half (`packsswb`,
+`packuswb`, ...). -/
+def _root_.BitVec.pack {w : Nat} (c : Nat) (signed : Bool) (a b : BitVec w) : BitVec w :=
+  let d := c / 2
+  let k := 128 / d
+  BitVec.ofLanes w d fun i =>
+    let half := k / 2
+    let j := i % k
+    let x := if j < half then a.lane c (i / k * half + j) else b.lane c (i / k * half + (j - half))
+    x.saturate d signed
+
+/-- Each 16-byte block shifted left by `n` bytes (`pslldq`): zero when `n` is 16 or more. -/
+def _root_.BitVec.byteShiftLeft {w : Nat} (a : BitVec w) (n : Nat) : BitVec w :=
+  BitVec.ofLanes w 8 fun i => if i % 16 < n then 0#8 else a.lane 8 (i - n)
+
+/-- Each 16-byte block shifted right by `n` bytes (`psrldq`). -/
+def _root_.BitVec.byteShiftRight {w : Nat} (a : BitVec w) (n : Nat) : BitVec w :=
+  BitVec.ofLanes w 8 fun i => if i % 16 + n < 16 then a.lane 8 (i + n) else 0#8
+
+/-- Within each 16-byte block, the low four words kept and the high four picked among the high four by two
+bits of `imm` each (`pshufhw`). -/
+def _root_.BitVec.shuffleHighWords {w : Nat} (a : BitVec w) (imm : BitVec 8) : BitVec w :=
+  BitVec.ofLanes w 16 fun i =>
+    let j := i % 8
+    if j < 4 then a.lane 16 i else a.lane 16 (8 * (i / 8) + 4 + (imm.toNat >>> (2 * (j - 4))) % 4)
+
+/-- Within each 16-byte block, the high four words kept and the low four picked among the low four by two
+bits of `imm` each (`pshuflw`). -/
+def _root_.BitVec.shuffleLowWords {w : Nat} (a : BitVec w) (imm : BitVec 8) : BitVec w :=
+  BitVec.ofLanes w 16 fun i =>
+    let j := i % 8
+    if j < 4 then a.lane 16 (8 * (i / 8) + (imm.toNat >>> (2 * j)) % 4) else a.lane 16 i
+
+/-- Bytes from `b` where the top bit of the same byte of `mask` is set, and from `a` elsewhere
+(`pblendvb`). -/
+def _root_.BitVec.blendBytes {w : Nat} (a b mask : BitVec w) : BitVec w :=
+  BitVec.ofLanes w 8 fun i => if (mask.lane 8 i).msb then b.lane 8 i else a.lane 8 i
+
+/-- The low lanes of `n` bits of `src` zero- or sign-extended to lanes of `m` bits, as many as `w` bits
+hold (`pmovzx`, `pmovsx`). -/
+def _root_.BitVec.extendLanes (w : Nat) (n m : Nat) (signed : Bool) (src : BitVec 128) : BitVec w :=
+  BitVec.ofLanes w m fun i => let x := src.lane n i; if signed then x.signExtend m else x.zeroExtend m
+
+/-- `a` with lane `i` of `c` bits replaced by `v` (`pinsr`). -/
+def _root_.BitVec.insertLane {w : Nat} (c : Nat) (a : BitVec w) (i : Nat) (v : BitVec c) : BitVec w :=
+  BitVec.ofLanes w c fun j => if j == i then v else a.lane c j
+
 /-- The carry-less product of `a` and `b`: their product as polynomials over GF(2), bit `i` of a
 vector the coefficient of `x^i`. `a` shifted left by `i` is added (xored) for each bit `i` of `b`. -/
 def _root_.BitVec.clmul {w : Nat} (a b : BitVec w) : BitVec (2 * w) :=

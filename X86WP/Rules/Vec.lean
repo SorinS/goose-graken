@@ -66,6 +66,142 @@ theorem wpS_sse1 {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : Avx
   refine hb m hm _ _ _ ?_
   exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
 
+/-- A legacy SSE operation `dst := f dst src v0` that also reads xmm0 (`pblendvb`, `sha256rnds2`): `g` gives
+what it reads of xmm0, from the vector registers alone. -/
+theorem wpS_sse0 {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : AvxDst v}
+    {src : AvxRegOrMem v} {g : RegZmms → v.type} {f : v.type → v.type → v.type → v.type} {a b : v.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hop : ∀ (L : Labels) (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects),
+      @AvxOperation.interp L ⟨asz⟩ w op p s next =
+        @AvxRegOrMem.interp v L ⟨asz⟩ src s p (fun b s =>
+          @AvxRegOrMem.interp v L ⟨asz⟩ dst s p (fun a s =>
+            @MachineData.setAvxLegacy v L ⟨asz⟩ s dst (f a b (g s.zmms)) p next false) false) true)
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (f a b (g s.zmms)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w op) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, hop]
+  refine hb m hm _ _ _ ?_
+  refine ha m hm _ _ _ ?_
+  exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- A legacy SSE operation `dst := f dst` (`pslldq`, `psrldq`): the destination read and written. -/
+theorem wpS_sseD {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : AvxDst v}
+    {f : v.type → v.type} {a : v.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hop : ∀ (L : Labels) (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects),
+      @AvxOperation.interp L ⟨asz⟩ w op p s next =
+        @AvxRegOrMem.interp v L ⟨asz⟩ dst s p (fun a s =>
+          @MachineData.setAvxLegacy v L ⟨asz⟩ s dst (f a) p next false) false)
+    (ha : AvxRdM asz s M dst false a) (hw : AvxWrM asz s M dst false (f a) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w op) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, hop]
+  refine ha m hm _ _ _ ?_
+  exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- A legacy SSE move `dst := src`, with the alignment checks `al` (`movdqa`, `movaps`: both; `movdqu`,
+`movups`: neither). -/
+theorem wpS_sseMov {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : AvxDst v}
+    {src : AvxRegOrMem v} {al : Bool} {b : v.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hop : ∀ (L : Labels) (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects),
+      @AvxOperation.interp L ⟨asz⟩ w op p s next =
+        @AvxRegOrMem.interp v L ⟨asz⟩ src s p (fun b s =>
+          @MachineData.setAvxLegacy v L ⟨asz⟩ s dst b p next al) al)
+    (hb : AvxRdM asz s M src al b) (hw : AvxWrM asz s M dst al b s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w op) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, hop]
+  refine hb m hm _ _ _ ?_
+  exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- A legacy SSE shift by an immediate count `dst := f c dst`: `c` the low byte of the immediate. -/
+theorem wpS_sseCntImm {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : AvxDst v}
+    {c : Int64} {f : Nat → v.type → v.type} {a : v.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hop : ∀ (L : Labels) (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects),
+      @AvxOperation.interp L ⟨asz⟩ w op p s next =
+        @AvxShiftCount.interp L ⟨asz⟩ (.imm8 (.int64 c)) s p (fun n s =>
+          @AvxRegOrMem.interp v L ⟨asz⟩ dst s p (fun a s =>
+            @MachineData.setAvxLegacy v L ⟨asz⟩ s dst (f n a) p next false) false) true)
+    (ha : AvxRdM asz s M dst false a) (hw : AvxWrM asz s M dst false (f (c.toBitVec.take 8).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w op) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, hop, AvxShiftCount.interp, ConstExpr.interp!]
+  refine ha m hm _ _ _ ?_
+  exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- A legacy SSE shift by the low quadword of an xmm register or of aligned memory, `dst := f c dst`. -/
+theorem wpS_sseCnt {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : AvxDst v}
+    {cnt : AvxRegOrMem .W128} {f : Nat → v.type → v.type} {a : v.type} {c : BitVec 128} {s' : MachineData}
+    {M' : DataMem → Prop}
+    (hop : ∀ (L : Labels) (p : Std.Rco Int64) (s : MachineData) (next : MachineData → Effects),
+      @AvxOperation.interp L ⟨asz⟩ w op p s next =
+        @AvxShiftCount.interp L ⟨asz⟩ (.regOrMem cnt) s p (fun n s =>
+          @AvxRegOrMem.interp v L ⟨asz⟩ dst s p (fun a s =>
+            @MachineData.setAvxLegacy v L ⟨asz⟩ s dst (f n a) p next false) false) true)
+    (hc : AvxRdM asz s M cnt true c) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (f (c.take 64).toNat a) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w op) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, hop, AvxShiftCount.interp]
+  refine hc m hm _ _ _ ?_
+  refine ha m hm _ _ _ ?_
+  exact hw m hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-! ## Narrow sources
+
+`pmovzx`, `pmovsx` and `vpbroadcast` read the low `k` bits of an xmm register or `k` bits of memory
+(`AvxRegOrMem.interpPart`). -/
+
+/-- Reading `k` bits of the xmm-or-memory operand `o` (`AvxRegOrMem.interpPart`) in `s`, with memory satisfying
+`M`, gives `v` (the whole register, or the bits of memory zero-extended) and leaves the state as it is. -/
+def AvxPartRdM (asz : Width) (s : MachineData) (M : DataMem → Prop) (o : AvxRegOrMem .W128) (k : Nat)
+    (v : BitVec 128) : Prop :=
+  ∀ m, M m → ∀ (p : Std.Rco Int64) (ret : BitVec 128 → MachineData → Effects) (post : MachineState → Prop),
+    (ret v { s with dmem := m }).AllC post →
+    (@AvxRegOrMem.interpPart _ ⟨asz⟩ o k { s with dmem := m } p ret).AllC post
+
+namespace AvxPartRdM
+
+@[xside] theorem xmm {asz : Width} {s : MachineData} {M : DataMem → Prop} {r : RegMm} {k : Nat} :
+    AvxPartRdM asz s M (.avx (.xmm r)) k ((s.zmms.get512 r).setWidth 128) := by
+  intro m _ p ret post hk
+  simp only [AvxRegOrMem.interpPart, RegZmms.get, AvxReg.base, AvxWidth.bits, take_eq_setWidth]
+  exact hk
+
+/-- `k` bits of memory, `k` the width of a general-purpose operand (8 to 64), zero-extended. -/
+@[xside] theorem mem {s : MachineData} {M : DataMem → Prop} {a : AddrExpr} {ea : BitVec 64} {w : Width}
+    {k : Nat} {v : w.type} (hk : k = w.bits) (ha : AddrEq s.regs a ea) (hM : MemRd M ea w v)
+    (hr : RdOK ea w.bytes) :
+    AvxPartRdM .W64 s M (.mem a) k (v.zeroExtend 128) := by
+  subst hk
+  intro m hm p ret post hkk
+  have hea : (@AddrExpr.interp _ ⟨.W64⟩ a ({ s with dmem := m } : MachineData).regs p).zeroExtend 64
+      = ea := ha p
+  obtain ⟨i, hi, hv⟩ := hM m hm
+  cases w <;>
+  · simp only [AvxRegOrMem.interpPart, Width.bits, hea]
+    unfold MachineData.load
+    refine Kraken.Effects.AllC_require_read (by decide) hr ?_
+    simp only [hi]
+    rw [hv]; exact hkk
+
+/-- 128 bits of memory, without the alignment check. -/
+@[xside] theorem mem128 {s : MachineData} {M : DataMem → Prop} {a : AddrExpr} {ea : BitVec 64} {v : BitVec 128}
+    (ha : AddrEq s.regs a ea) (hM : MemRdA M ea .W128 v) (hr : RdOK ea 16) :
+    AvxPartRdM .W64 s M (.mem a) 128 v := by
+  intro m hm p ret post hkk
+  have hea : (@AddrExpr.interp _ ⟨.W64⟩ a ({ s with dmem := m } : MachineData).regs p).zeroExtend 64
+      = ea := ha p
+  simp only [AvxRegOrMem.interpPart, hea]
+  obtain ⟨i, hi, hv⟩ := hM m hm
+  simp only [MachineData.loadAvx, Bool.false_and, Bool.false_eq_true, ite_false]
+  refine Kraken.Effects.AllC_require_read (AvxWidth.bytes_lt _) hr ?_
+  simp only [hi]
+  rw [hv]; exact hkk
+
+end AvxPartRdM
+
 /-! ## Carry-less multiplication -/
 
 /-- `pclmulqdq $c, src, dst`: within each 16-byte block, the carry-less product of the quadwords of `dst`
@@ -191,5 +327,420 @@ constant `c`. -/
     (hw : AvxWrM asz s M dst false (a.gf2p8affine b (c.toBitVec.take 8) true) s' M') (h : wpS rest Q E s' M') :
     wpS (.instr (.avx asz w (.gf2p8affineinvqb dst src (.int64 c))) :: rest) Q E s M :=
   wpS_sse (f := fun a b => a.gf2p8affine b (c.toBitVec.take 8) true) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-! ## SSE2 to SSE4.2 integer operations -/
+
+/-- `padd* src, dst`: lane-wise sums. -/
+@[xrule] theorem wpS_padd {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (· + ·) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.padd n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (· + ·) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `psub* src, dst`: lane-wise differences `dst - src`. -/
+@[xrule] theorem wpS_psub {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (· - ·) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psub n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (· - ·) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmullw`, `pmulld`: the low halves of the lane-wise products. -/
+@[xrule] theorem wpS_pmull {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (· * ·) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmull n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (· * ·) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmulhw src, dst`: the high halves of the signed products of words. -/
+@[xrule] theorem wpS_pmulhw {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp .W16 (fun x y => BitVec.ofInt 16 ((x.toInt * y.toInt) >>> 16)) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmulhw dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp .W16 (fun x y => BitVec.ofInt 16 ((x.toInt * y.toInt) >>> 16)) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmuludq src, dst`: the products of the low dwords of each quadword. -/
+@[xrule] theorem wpS_pmuludq {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a.mulEvenDwords b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmuludq dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a.mulEvenDwords b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pcmpeq* src, dst`: all ones in each lane where `dst` and `src` are equal. -/
+@[xrule] theorem wpS_pcmpeq {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if x == y then BitVec.allOnes _ else 0) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pcmpeq n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if x == y then BitVec.allOnes _ else 0) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pcmpgt* src, dst`: all ones in each lane where `dst` is greater than `src` (signed). -/
+@[xrule] theorem wpS_pcmpgt {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then BitVec.allOnes _ else 0) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pcmpgt n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then BitVec.allOnes _ else 0) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pminu* src, dst`: lane-wise unsigned minima. -/
+@[xrule] theorem wpS_pminu {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.ult y then x else y) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pminu n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if x.ult y then x else y) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmins* src, dst`: lane-wise signed minima. -/
+@[xrule] theorem wpS_pmins {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if x.slt y then x else y) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmins n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if x.slt y then x else y) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmaxu* src, dst`: lane-wise unsigned maxima. -/
+@[xrule] theorem wpS_pmaxu {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.ult x then x else y) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmaxu n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if y.ult x then x else y) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pmaxs* src, dst`: lane-wise signed maxima. -/
+@[xrule] theorem wpS_pmaxs {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then x else y) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmaxs n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.packedBinOp n.toLaneWidth (fun x y => if y.slt x then x else y) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `packss* src, dst`: the lanes of `dst`, then of `src`, narrowed with signed saturation. -/
+@[xrule] theorem wpS_packss {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.pack n.bits true a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.packss n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.pack n.bits true a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `packus* src, dst`: the lanes of `dst`, then of `src`, narrowed with unsigned saturation. -/
+@[xrule] theorem wpS_packus {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.pack n.bits false a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.packus n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.pack n.bits false a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pand src, dst`. -/
+@[xrule] theorem wpS_pand {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a &&& b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pand dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a &&& b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pandn src, dst`: `~dst & src`. -/
+@[xrule] theorem wpS_pandn {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (~~~a &&& b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pandn dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => ~~~a &&& b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `por src, dst`. -/
+@[xrule] theorem wpS_por {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a ||| b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.por dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a ||| b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pxor src, dst`. -/
+@[xrule] theorem wpS_pxor {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a ^^^ b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pxor dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a ^^^ b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pshufb src, dst`: the bytes of `dst` that the bytes of `src` pick, within each 16-byte block. -/
+@[xrule] theorem wpS_pshufb {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a.shuffleBytes b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pshufb dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a.shuffleBytes b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `punpckl* src, dst`: the low lanes of each block of `dst` and `src` interleaved. -/
+@[xrule] theorem wpS_punpckl {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.unpack n.bits (high := false) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.punpckl n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.unpack n.bits (high := false) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `punpckh* src, dst`: the high lanes of each block of `dst` and `src` interleaved. -/
+@[xrule] theorem wpS_punpckh {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (BitVec.unpack n.bits (high := true) a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.punpckh n dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => BitVec.unpack n.bits (high := true) a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `palignr $c, src, dst`: within each block, `dst` above `src` shifted right by `c` bytes. -/
+@[xrule] theorem wpS_palignr {asz : Width} {w : AvxWidth} {c : Int64} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a.alignBytes b (c.toBitVec.take 8)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.palignr dst src (.int64 c))) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a.alignBytes b (c.toBitVec.take 8)) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pblendw $c, src, dst`: words from `src` where the bits of `c` are set. -/
+@[xrule] theorem wpS_pblendw {asz : Width} {w : AvxWidth} {c : Int64} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a.blendWords b (c.toBitVec.take 8)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pblendw dst src (.int64 c))) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => a.blendWords b (c.toBitVec.take 8)) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `pshufd $c, src, dst`: the dwords of `src` that `c` picks, within each block. -/
+@[xrule] theorem wpS_pshufd {asz : Width} {w : AvxWidth} {c : Int64} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (hw : AvxWrM asz s M dst false (b.shuffleDwords (c.toBitVec.take 8)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pshufd dst src (.int64 c))) :: rest) Q E s M :=
+  wpS_sse1 (f := fun b => b.shuffleDwords (c.toBitVec.take 8)) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `pshufhw $c, src, dst`: the high words of each block of `src` shuffled by `c`. -/
+@[xrule] theorem wpS_pshufhw {asz : Width} {w : AvxWidth} {c : Int64} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (hw : AvxWrM asz s M dst false (b.shuffleHighWords (c.toBitVec.take 8)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pshufhw dst src (.int64 c))) :: rest) Q E s M :=
+  wpS_sse1 (f := fun b => b.shuffleHighWords (c.toBitVec.take 8)) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `pshuflw $c, src, dst`: the low words of each block of `src` shuffled by `c`. -/
+@[xrule] theorem wpS_pshuflw {asz : Width} {w : AvxWidth} {c : Int64} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (hw : AvxWrM asz s M dst false (b.shuffleLowWords (c.toBitVec.take 8)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pshuflw dst src (.int64 c))) :: rest) Q E s M :=
+  wpS_sse1 (f := fun b => b.shuffleLowWords (c.toBitVec.take 8)) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `psll* $c, dst`: each lane shifted left (zero from the lane width up), by the low byte of `c`. -/
+@[xrule] theorem wpS_psll_imm {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {c : Int64} {a : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x <<< c else 0)) (c.toBitVec.take 8).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psll n dst (.imm8 (.int64 c)))) :: rest) Q E s M :=
+  wpS_sseCntImm (f := fun c a => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x <<< c else 0)) (fun _ _ _ _ => rfl) ha hw h
+
+/-- `psll* cnt, dst`: each lane shifted left (zero from the lane width up), by the low quadword of `cnt` (an xmm register or aligned memory). -/
+@[xrule] theorem wpS_psll {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {cnt : AvxRegOrMem .W128}
+    {a : w.type} {x : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hc : AvxRdM asz s M cnt true x) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x <<< c else 0)) (x.take 64).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psll n dst (.regOrMem cnt))) :: rest) Q E s M :=
+  wpS_sseCnt (f := fun c a => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x <<< c else 0)) (fun _ _ _ _ => rfl) hc ha hw h
+
+/-- `psrl* $c, dst`: each lane shifted right, logical, by the low byte of `c`. -/
+@[xrule] theorem wpS_psrl_imm {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {c : Int64} {a : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x >>> c else 0)) (c.toBitVec.take 8).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psrl n dst (.imm8 (.int64 c)))) :: rest) Q E s M :=
+  wpS_sseCntImm (f := fun c a => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x >>> c else 0)) (fun _ _ _ _ => rfl) ha hw h
+
+/-- `psrl* cnt, dst`: each lane shifted right, logical, by the low quadword of `cnt` (an xmm register or aligned memory). -/
+@[xrule] theorem wpS_psrl {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {cnt : AvxRegOrMem .W128}
+    {a : w.type} {x : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hc : AvxRdM asz s M cnt true x) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x >>> c else 0)) (x.take 64).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psrl n dst (.regOrMem cnt))) :: rest) Q E s M :=
+  wpS_sseCnt (f := fun c a => a.mapLanes n.toLaneWidth (fun x => if c < n.bits then x >>> c else 0)) (fun _ _ _ _ => rfl) hc ha hw h
+
+/-- `psra* $c, dst`: each lane shifted right, arithmetic, by the low byte of `c`. -/
+@[xrule] theorem wpS_psra_imm {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {c : Int64} {a : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (·.sshiftRight c)) (c.toBitVec.take 8).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psra n dst (.imm8 (.int64 c)))) :: rest) Q E s M :=
+  wpS_sseCntImm (f := fun c a => a.mapLanes n.toLaneWidth (·.sshiftRight c)) (fun _ _ _ _ => rfl) ha hw h
+
+/-- `psra* cnt, dst`: each lane shifted right, arithmetic, by the low quadword of `cnt` (an xmm register or aligned memory). -/
+@[xrule] theorem wpS_psra {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {cnt : AvxRegOrMem .W128}
+    {a : w.type} {x : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hc : AvxRdM asz s M cnt true x) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false ((fun (c : Nat) (a : w.type) => a.mapLanes n.toLaneWidth (·.sshiftRight c)) (x.take 64).toNat a) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psra n dst (.regOrMem cnt))) :: rest) Q E s M :=
+  wpS_sseCnt (f := fun c a => a.mapLanes n.toLaneWidth (·.sshiftRight c)) (fun _ _ _ _ => rfl) hc ha hw h
+
+/-- `pslldq $c, dst`: each 16-byte block shifted left by the low byte of `c` bytes. -/
+@[xrule] theorem wpS_pslldq {asz : Width} {w : AvxWidth} {dst : AvxDst w} {c : Int64} {a : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (ha : AvxRdM asz s M dst false a) (hw : AvxWrM asz s M dst false (a.byteShiftLeft (c.toBitVec.take 8).toNat) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pslldq dst (.int64 c))) :: rest) Q E s M :=
+  wpS_sseD (f := fun a => a.byteShiftLeft (c.toBitVec.take 8).toNat) (fun _ _ _ _ => rfl) ha hw h
+
+/-- `psrldq $c, dst`: each 16-byte block shifted right by the low byte of `c` bytes. -/
+@[xrule] theorem wpS_psrldq {asz : Width} {w : AvxWidth} {dst : AvxDst w} {c : Int64} {a : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (ha : AvxRdM asz s M dst false a) (hw : AvxWrM asz s M dst false (a.byteShiftRight (c.toBitVec.take 8).toNat) s' M')
+    (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.psrldq dst (.int64 c))) :: rest) Q E s M :=
+  wpS_sseD (f := fun a => a.byteShiftRight (c.toBitVec.take 8).toNat) (fun _ _ _ _ => rfl) ha hw h
+
+/-- `pblendvb src, dst`: bytes from `src` where the top bit of the same byte of xmm0 is set. -/
+@[xrule] theorem wpS_pblendvb {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w}
+    {a b : w.type} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (a.blendBytes b ((s.zmms.get512 .mm0).setWidth _)) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pblendvb dst src)) :: rest) Q E s M :=
+  wpS_sse0 (g := fun z => (z.get512 .mm0).setWidth _) (f := fun a b x => a.blendBytes b x)
+    (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `sha256rnds2 src, dst`: two rounds of SHA-256, with the message words and constants in xmm0. -/
+@[xrule] theorem wpS_sha256rnds2 {asz : Width} {w : AvxWidth} {dst : AvxDst .W128} {src : AvxRegOrMem .W128}
+    {a b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (Sha256.rounds2 a b (s.zmms.get (.xmm .mm0))) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.sha256rnds2 dst src)) :: rest) Q E s M :=
+  wpS_sse0 (g := fun z => z.get (.xmm .mm0)) (f := fun a b x => Sha256.rounds2 a b x) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `sha256msg1 src, dst`. -/
+@[xrule] theorem wpS_sha256msg1 {asz : Width} {w : AvxWidth} {dst : AvxDst .W128} {src : AvxRegOrMem .W128}
+    {a b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (Sha256.msg1 a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.sha256msg1 dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => Sha256.msg1 a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `sha256msg2 src, dst`. -/
+@[xrule] theorem wpS_sha256msg2 {asz : Width} {w : AvxWidth} {dst : AvxDst .W128} {src : AvxRegOrMem .W128}
+    {a b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (ha : AvxRdM asz s M dst false a)
+    (hw : AvxWrM asz s M dst false (Sha256.msg2 a b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.sha256msg2 dst src)) :: rest) Q E s M :=
+  wpS_sse (f := fun a b => Sha256.msg2 a b) (fun _ _ _ _ => rfl) hb ha hw h
+
+/-- `movdqu src, dst` (unaligned): the bits above 128 of a register destination kept. -/
+@[xrule] theorem wpS_movdqu {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w} {b : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src false b) (hw : AvxWrM asz s M dst false b s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.movdqu dst src)) :: rest) Q E s M :=
+  wpS_sseMov (al := false) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `movdqa src, dst` (aligned): the bits above 128 of a register destination kept. -/
+@[xrule] theorem wpS_movdqa {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w} {b : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (hw : AvxWrM asz s M dst true b s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.movdqa dst src)) :: rest) Q E s M :=
+  wpS_sseMov (al := true) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `movups src, dst` (unaligned): the bits above 128 of a register destination kept. -/
+@[xrule] theorem wpS_movups {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w} {b : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src false b) (hw : AvxWrM asz s M dst false b s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.movups dst src)) :: rest) Q E s M :=
+  wpS_sseMov (al := false) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `movaps src, dst` (aligned): the bits above 128 of a register destination kept. -/
+@[xrule] theorem wpS_movaps {asz : Width} {w : AvxWidth} {dst : AvxDst w} {src : AvxRegOrMem w} {b : w.type}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxRdM asz s M src true b) (hw : AvxWrM asz s M dst true b s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.movaps dst src)) :: rest) Q E s M :=
+  wpS_sseMov (al := true) (fun _ _ _ _ => rfl) hb hw h
+
+/-- `pmovzx* src, dst`: the low lanes of `n` bits of `src` zero-extended to `m` bits. -/
+@[xrule] theorem wpS_pmovzx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
+    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
+    (hw : AvxWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits false b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmovzx n m dst src)) :: rest) Q E s M := by
+  intro m0 hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  refine hb m0 hm _ _ _ ?_
+  exact hw m0 hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- `pmovsx* src, dst`: the low lanes of `n` bits of `src` sign-extended to `m` bits. -/
+@[xrule] theorem wpS_pmovsx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
+    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
+    (hw : AvxWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits true b) s' M') (h : wpS rest Q E s' M') :
+    wpS (.instr (.avx asz w (.pmovsx n m dst src)) :: rest) Q E s M := by
+  intro m0 hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  refine hb m0 hm _ _ _ ?_
+  exact hw m0 hm _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- `ptest b, a`: `zf` whether `a & b` is zero, `cf` whether `~a & b` is, the other flags clear. -/
+@[xrule] theorem wpS_ptest {asz : Width} {w : AvxWidth} {a b : AvxRegOrMem w} {x y : w.type}
+    (hy : AvxRdM asz s M b true y) (hx : AvxRdM asz s M a false x)
+    (h : wpS rest Q E { s with status :=
+      { cf := (~~~x &&& y) == 0, pf := false, af := false, zf := (x &&& y) == 0, sf := false, of := false } } M) :
+    wpS (.instr (.avx asz w (.ptest a b)) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  refine hy m hm _ _ _ ?_
+  refine hx m hm _ _ _ ?_
+  simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m hm⟩
+
+/-- `pextr* $c, src, dst`: lane `c` (modulo the lanes of an xmm register) of `n` bits of `src`, zero-extended
+into `dst`. -/
+@[xrule] theorem wpS_pextr {asz : Width} {w : AvxWidth} {n w' : Width} {dst : Dst w'} {src : AvxReg w}
+    {c : Int64} {s' : MachineData} {M' : DataMem → Prop}
+    (hw : WrM asz s M dst (((s.zmms.get src).lane n.bits ((c.toBitVec.take 8).toNat % (128 / n.bits))).zeroExtend
+      w'.bits) s' M')
+    (h : wpS rest Q E { s' with status := s.status } M') :
+    wpS (.instr (.avx asz w (.pextr n dst src (.int64 c))) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  exact hw m hm s.status _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- `pinsr* $c, src, %xmm`: lane `c` of `n` bits of the register replaced by the low `n` bits of `src`; the
+bits above 128 kept. -/
+@[xrule] theorem wpS_pinsr {asz : Width} {n w' : Width} {r : RegMm} {src : RegOrMem w'} {c : Int64} {v : w'.type}
+    (hv : RdM asz s M src v)
+    (h : wpS rest Q E (setLow s r (((s.zmms.get512 r).take 128).insertLane n.bits
+      ((c.toBitVec.take 8).toNat % (128 / n.bits)) (v.take n.bits))) M) :
+    wpS (.instr (.avx asz .W128 (.pinsr n (.xmm r) src (.int64 c))) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  refine hv m hm _ _ _ ?_
+  simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m hm⟩
+
+/-- `movd`/`movq src, %xmm` from a general-purpose register or memory: the value zero-extended to 128
+bits, the bits above kept. -/
+@[xrule] theorem wpS_movIn {asz : Width} {n : Width} {r : RegMm} {src : RegOrMem n} {v : n.type}
+    (hv : RdM asz s M src v) (h : wpS rest Q E (setLow s r (v.zeroExtend 128)) M) :
+    wpS (.instr (.avx asz .W128 (.movIn n (.xmm r) src)) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  refine hv m hm _ _ _ ?_
+  simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m hm⟩
+
+/-- `movd`/`movq %xmm, dst` to a general-purpose register or memory: the low `n` bits. -/
+@[xrule] theorem wpS_movOut {asz : Width} {w : AvxWidth} {n : Width} {dst : Dst n} {src : AvxReg w}
+    {s' : MachineData} {M' : DataMem → Prop}
+    (hw : WrM asz s M dst ((s.zmms.get src).take n.bits) s' M') (h : wpS rest Q E { s' with status := s.status } M') :
+    wpS (.instr (.avx asz w (.movOut n dst src)) :: rest) Q E s M := by
+  intro m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  exact hw m hm s.status _ _ _ (fun m' hm' => by simp only [Kraken.Effects.AllC]; exact Or.inl ⟨trivial, h m' hm'⟩)
+
+/-- `movq %xmm, %xmm`: the low quadword, zero-extended to 128 bits, the bits above kept. -/
+@[xrule] theorem wpS_movq {asz : Width} {r q : RegMm} :
+    wpS rest Q E (setLow s r (((s.zmms.get512 q).take 128 |>.take 64).zeroExtend 128)) M →
+    wpS (.instr (.avx asz .W128 (.movq (.xmm r) (.xmm q))) :: rest) Q E s M := by
+  intro h m hm; apply wp_one; intro k
+  simp only [Directive.body, Instr.body, AvxOperation.interp]
+  exact Or.inl ⟨rfl, h m hm⟩
 
 end X86WP

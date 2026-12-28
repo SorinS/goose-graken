@@ -1213,8 +1213,80 @@ crc32l %eax, %ecx
 crc32q %rax, %rcx
 crc32b (%rax), %rcx
 crc32 %dl, %eax
+⸩,
+    ⸨prog|
+psubb %xmm1, %xmm2
+psubq (%rax), %xmm3
+pmullw %xmm4, %xmm5
+pmulld 16(%rsp), %xmm6
+pmulhw %xmm7, %xmm8
+pmuludq (%rax), %xmm9
+pcmpeqb %xmm1, %xmm2
+pcmpeqq (%rax), %xmm3
+pcmpgtw %xmm4, %xmm5
+pcmpgtq %xmm6, %xmm7
+pminub %xmm1, %xmm2
+pminsd (%rax), %xmm3
+pmaxuw %xmm4, %xmm5
+pmaxsb %xmm6, %xmm7
+packsswb %xmm1, %xmm2
+packssdw (%rax), %xmm3
+packuswb %xmm4, %xmm5
+packusdw %xmm6, %xmm7
+psraw $3, %xmm1
+psrad %xmm2, %xmm3
+psraw (%rax), %xmm4
+pslldq $4, %xmm5
+psrldq $12, %xmm6
+pextrb $5, %xmm1, %eax
+pextrw $3, %xmm2, (%rax)
+pextrd $1, %xmm3, %ecx
+pextrq $1, %xmm4, %rdx
+pinsrb $9, %esi, %xmm5
+pinsrw $2, 8(%rsp), %xmm6
+pinsrd $3, %edi, %xmm7
+pinsrq $0, (%rax), %xmm8
+pmovzxbw %xmm1, %xmm2
+pmovzxbq (%rax), %xmm3
+pmovsxwd 8(%rsp), %xmm4
+pmovsxdq %xmm5, %xmm6
+ptest %xmm1, %xmm2
+ptest (%rax), %xmm3
+pblendvb %xmm0, %xmm4, %xmm5
+pblendvb (%rax), %xmm6
+pshufhw $0x1b, %xmm1, %xmm2
+pshuflw $0xe4, (%rax), %xmm3
+movd %eax, %xmm1
+movd (%rax), %xmm2
+movd %xmm3, %ecx
+movd %xmm4, 4(%rsp)
+movq %rax, %xmm5
+movq 8(%rsp), %xmm6
+movq %xmm7, %rbx
+movq %xmm8, (%rsp)
+movq %xmm9, %xmm10
 ⸩
   ].allM agreesWithCombinatorParser
+
+/-- error: the general-purpose operand is a register of 32 bits -/
+#guard_msgs in
+#check ⸨prog| pextrb $1, %xmm0, %rax ⸩
+
+/-- error: the general-purpose operand is a register of 64 bits -/
+#guard_msgs in
+#check ⸨prog| pinsrq $1, %eax, %xmm0 ⸩
+
+/-- error: movd takes no two xmm operands -/
+#guard_msgs in
+#check ⸨prog| movd %xmm0, %xmm1 ⸩
+
+/-- error: the implicit operand of pblendvb is %xmm0 -/
+#guard_msgs in
+#check ⸨prog| pblendvb %xmm1, %xmm2, %xmm3 ⸩
+
+-- The GPR `movq` and the SSE2 one share their mnemonic.
+#guard ⸨instr| movq %rax, %rbx ⸩ = Instr.regular .W64 .W64 (.mov (.reg .rbx) (.regOrMem (.reg .rax)))
+#guard ⸨instr| movq %rax, %xmm3 ⸩ = Instr.avx .W64 .W128 (.movIn .W64 (.xmm .mm3) (.reg .rax))
 
 /-- error: crc32 with a memory source needs a suffix (b, w, l or q) for the source width -/
 #guard_msgs in

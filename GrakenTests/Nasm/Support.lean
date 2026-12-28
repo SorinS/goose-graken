@@ -128,7 +128,7 @@ def instanceOf (mn ops : String) : Option String := do
   let mut out : Array String := #[]
   for i in [0:kinds.length] do
     out := out.push (← instanceOperand kinds[i]! i)
-  if mn == "sha256rnds2" && out.size == 3 then out := out.set! 0 "%xmm0"
+  if (mn == "sha256rnds2" || mn == "pblendvb") && out.size == 3 then out := out.set! 0 "%xmm0"
   return mn ++ " " ++ ", ".intercalate out.toList
 
 /-- The rows of a TSV in the allowed list's format: mnemonic, operands, state. -/

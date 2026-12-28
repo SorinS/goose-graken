@@ -773,18 +773,18 @@ fninit	-	never	Kraken f354d1e3 -	-	-	-	-
 finit	-	never	Kraken f354d1e3 -	-	-	-	-
 fnsave	-	never	Kraken f354d1e3 -	-	-	-	-
 fsave	-	never	Kraken f354d1e3 -	-	-	-	-
-movdqu	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqu	-	-	-	-
-movdqu	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqu	-	-	-	-
-movdqu	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movdqu	-	-	-	-
-movdqa	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqa	-	-	-	-
-movdqa	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqa	-	-	-	-
-movdqa	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movdqa	-	-	-	-
-movups	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movups	-	-	-	-
-movups	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movups	-	-	-	-
-movups	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movups	-	-	-	-
-movaps	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movaps	-	-	-	-
-movaps	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movaps	-	-	-	-
-movaps	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movaps	-	-	-	-
+movdqu	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqu	X86WP.wpS_movdqu	-	-	-
+movdqu	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqu	X86WP.wpS_movdqu	-	-	-
+movdqu	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movdqu	X86WP.wpS_movdqu	-	-	-
+movdqa	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqa	X86WP.wpS_movdqa	-	-	-
+movdqa	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movdqa	X86WP.wpS_movdqa	-	-	-
+movdqa	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movdqa	X86WP.wpS_movdqa	-	-	-
+movups	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movups	X86WP.wpS_movups	-	-	-
+movups	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movups	X86WP.wpS_movups	-	-	-
+movups	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movups	X86WP.wpS_movups	-	-	-
+movaps	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.movaps	X86WP.wpS_movaps	-	-	-
+movaps	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.movaps	X86WP.wpS_movaps	-	-	-
+movaps	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.movaps	X86WP.wpS_movaps	-	-	-
 vmovdqu	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.vmovdqu	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovdqu	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.vmovdqu	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovdqu	xmm,m128	allowed	Kraken f354d1e3 AvxOperation.vmovdqu	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
@@ -809,16 +809,16 @@ vmovaps	xmm,m128	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovaps	-	-	-	
 vmovaps	ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovaps	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovaps	m256,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovaps	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovaps	ymm,m256	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovaps	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
-pshufd	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pshufd	-	-	-	-
-pshufd	imm,m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pshufd	-	-	-	-
-pshufb	xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.pshufb	-	-	-	SSSE3 01H:ECX[9]
-pshufb	m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.pshufb	-	-	-	SSSE3 01H:ECX[9]
-paddd	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	-
-paddd	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	-
-palignr	imm,xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.palignr	-	-	-	SSSE3 01H:ECX[9]
-palignr	imm,m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.palignr	-	-	-	SSSE3 01H:ECX[9]
-pblendw	imm,xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.pblendw	-	-	-	SSE4.1 01H:ECX[19]
-pblendw	imm,m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.pblendw	-	-	-	SSE4.1 01H:ECX[19]
+pshufd	imm,xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pshufd	X86WP.wpS_pshufd	-	-	-
+pshufd	imm,m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pshufd	X86WP.wpS_pshufd	-	-	-
+pshufb	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pshufb	X86WP.wpS_pshufb	-	-	SSSE3 01H:ECX[9]
+pshufb	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pshufb	X86WP.wpS_pshufb	-	-	SSSE3 01H:ECX[9]
+paddd	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	-
+paddd	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	-
+palignr	imm,xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.palignr	X86WP.wpS_palignr	-	-	SSSE3 01H:ECX[9]
+palignr	imm,m128,xmm	allowed	Kraken f354d1e3 AvxOperation.palignr	X86WP.wpS_palignr	-	-	SSSE3 01H:ECX[9]
+pblendw	imm,xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pblendw	X86WP.wpS_pblendw	-	-	SSE4.1 01H:ECX[19]
+pblendw	imm,m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pblendw	X86WP.wpS_pblendw	-	-	SSE4.1 01H:ECX[19]
 vzeroupper	-	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vzeroupper	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 crc32b	r8,r32	allowed	Graken S1 Operation.crc32	X86WP.wpS_crc32	test_crc32.S	-	SSE4.2 01H:ECX[20]
 crc32b	m8,r32	allowed	Graken S1 Operation.crc32	X86WP.wpS_crc32	test_crc32.S	-	SSE4.2 01H:ECX[20]
@@ -853,12 +853,12 @@ vmovq	m64,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovIn	-	-	-	AVX 
 vmovq	xmm,r64	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovOut	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovq	xmm,m64	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovOut	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
 vmovq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vmovq	-	-	-	AVX 01H:ECX[28] + OSXSAVE 01H:ECX[27] + XCR0[2:1]
-sha256rnds2	xmm,xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256rnds2	-	-	-	SHA 07H:EBX[29]
-sha256rnds2	xmm,m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256rnds2	-	-	-	SHA 07H:EBX[29]
-sha256msg1	xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256msg1	-	-	-	SHA 07H:EBX[29]
-sha256msg1	m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256msg1	-	-	-	SHA 07H:EBX[29]
-sha256msg2	xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256msg2	-	-	-	SHA 07H:EBX[29]
-sha256msg2	m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.sha256msg2	-	-	-	SHA 07H:EBX[29]
+sha256rnds2	xmm,xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256rnds2	X86WP.wpS_sha256rnds2	-	-	SHA 07H:EBX[29]
+sha256rnds2	xmm,m128,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256rnds2	X86WP.wpS_sha256rnds2	-	-	SHA 07H:EBX[29]
+sha256msg1	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256msg1	X86WP.wpS_sha256msg1	-	-	SHA 07H:EBX[29]
+sha256msg1	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256msg1	X86WP.wpS_sha256msg1	-	-	SHA 07H:EBX[29]
+sha256msg2	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256msg2	X86WP.wpS_sha256msg2	-	-	SHA 07H:EBX[29]
+sha256msg2	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.sha256msg2	X86WP.wpS_sha256msg2	-	-	SHA 07H:EBX[29]
 vmovdqu32	xmm,xmm	not-allowed	Kraken f354d1e3 AvxOperation.vmovdqu32	-	-	-	AVX-512F 07H:EBX[16]
 vmovdqu32	m128,xmm	not-allowed	Kraken f354d1e3 AvxOperation.vmovdqu32	-	-	-	AVX-512F 07H:EBX[16]
 vmovdqu32	xmm,m128	not-allowed	Kraken f354d1e3 AvxOperation.vmovdqu32	-	-	-	AVX-512F 07H:EBX[16]
@@ -955,144 +955,144 @@ bsfw	m16,r16	meaning-not-stepped	Kraken f354d1e3 Operation.bsf	-	-	-	-
 bsfl	m32,r32	meaning-not-stepped	Kraken f354d1e3 Operation.bsf	-	-	-	-
 bsfq	m64,r64	meaning-not-stepped	Kraken f354d1e3 Operation.bsf	-	-	-	-
 jrcxz	label	meaning-not-stepped	Kraken f354d1e3 Operation.jrcxz	-	-	-	-
-pand	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pand	-	-	-	SSE2
-pand	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pand	-	-	-	SSE2
+pand	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pand	X86WP.wpS_pand	-	-	SSE2
+pand	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pand	X86WP.wpS_pand	-	-	SSE2
 vpand	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpand	-	-	-	AVX or AVX-512
 vpand	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpand	-	-	-	AVX or AVX-512
 vpand	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpand	-	-	-	AVX2
 vpand	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpand	-	-	-	AVX2
-pandn	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pandn	-	-	-	SSE2
-pandn	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pandn	-	-	-	SSE2
+pandn	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pandn	X86WP.wpS_pandn	-	-	SSE2
+pandn	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pandn	X86WP.wpS_pandn	-	-	SSE2
 vpandn	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpandn	-	-	-	AVX or AVX-512
 vpandn	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpandn	-	-	-	AVX or AVX-512
 vpandn	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpandn	-	-	-	AVX2
 vpandn	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpandn	-	-	-	AVX2
-por	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.por	-	-	-	SSE2
-por	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.por	-	-	-	SSE2
+por	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.por	X86WP.wpS_por	-	-	SSE2
+por	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.por	X86WP.wpS_por	-	-	SSE2
 vpor	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpor	-	-	-	AVX or AVX-512
 vpor	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpor	-	-	-	AVX or AVX-512
 vpor	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpor	-	-	-	AVX2
 vpor	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpor	-	-	-	AVX2
-pxor	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pxor	-	-	-	SSE2
-pxor	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.pxor	-	-	-	SSE2
+pxor	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.pxor	X86WP.wpS_pxor	-	-	SSE2
+pxor	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.pxor	X86WP.wpS_pxor	-	-	SSE2
 vpxor	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpxor	-	-	-	AVX or AVX-512
 vpxor	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpxor	-	-	-	AVX or AVX-512
 vpxor	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpxor	-	-	-	AVX2
 vpxor	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpxor	-	-	-	AVX2
-paddb	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
-paddb	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
+paddb	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
+paddb	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
 vpaddb	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddb	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddb	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
 vpaddb	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
-paddw	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
-paddw	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
+paddw	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
+paddw	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
 vpaddw	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddw	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddw	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
 vpaddw	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
-paddq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
-paddq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.padd	-	-	-	SSE2
+paddq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
+paddq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.padd	X86WP.wpS_padd	-	-	SSE2
 vpaddq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX or AVX-512
 vpaddq	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
 vpaddq	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpadd	-	-	-	AVX2
-psllw	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-psllw	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-psllw	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
+psllw	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll_imm	-	-	SSE2
+psllw	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
+psllw	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
 vpsllw	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllw	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllw	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllw	imm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpsllw	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpsllw	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
-pslld	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-pslld	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-pslld	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
+pslld	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll_imm	-	-	SSE2
+pslld	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
+pslld	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
 vpslld	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpslld	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpslld	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpslld	imm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpslld	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpslld	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
-psllq	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-psllq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
-psllq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psll	-	-	-	SSE2
+psllq	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll_imm	-	-	SSE2
+psllq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
+psllq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psll	X86WP.wpS_psll	-	-	SSE2
 vpsllq	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX or AVX-512
 vpsllq	imm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpsllq	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
 vpsllq	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsll	-	-	-	AVX2
-psrlw	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrlw	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrlw	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
+psrlw	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl_imm	-	-	SSE2
+psrlw	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
+psrlw	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
 vpsrlw	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlw	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlw	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlw	imm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
 vpsrlw	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
 vpsrlw	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
-psrld	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrld	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrld	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
+psrld	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl_imm	-	-	SSE2
+psrld	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
+psrld	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
 vpsrld	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrld	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrld	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
 vpsrld	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
-psrlq	imm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrlq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
-psrlq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.psrl	-	-	-	SSE2
+psrlq	imm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl_imm	-	-	SSE2
+psrlq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
+psrlq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.psrl	X86WP.wpS_psrl	-	-	SSE2
 vpsrlq	imm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX or AVX-512
 vpsrlq	imm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
 vpsrlq	xmm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
 vpsrlq	m128,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpsrl	-	-	-	AVX2
-punpckhbw	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
-punpckhbw	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
+punpckhbw	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
+punpckhbw	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
 vpunpckhbw	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhbw	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhbw	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
 vpunpckhbw	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
-punpckhwd	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
-punpckhwd	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
+punpckhwd	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
+punpckhwd	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
 vpunpckhwd	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhwd	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhwd	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
 vpunpckhwd	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
-punpckhdq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
-punpckhdq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
+punpckhdq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
+punpckhdq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
 vpunpckhdq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhdq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhdq	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
 vpunpckhdq	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
-punpckhqdq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
-punpckhqdq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckh	-	-	-	SSE2
+punpckhqdq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
+punpckhqdq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckh	X86WP.wpS_punpckh	-	-	SSE2
 vpunpckhqdq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhqdq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX or AVX-512
 vpunpckhqdq	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
 vpunpckhqdq	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckh	-	-	-	AVX2
-punpcklbw	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
-punpcklbw	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
+punpcklbw	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
+punpcklbw	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
 vpunpcklbw	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklbw	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklbw	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
 vpunpcklbw	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
-punpcklwd	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
-punpcklwd	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
+punpcklwd	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
+punpcklwd	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
 vpunpcklwd	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklwd	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklwd	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
 vpunpcklwd	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
-punpckldq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
-punpckldq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
+punpckldq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
+punpckldq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
 vpunpckldq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpckldq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpckldq	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
 vpunpckldq	m256,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
-punpcklqdq	xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
-punpcklqdq	m128,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.punpckl	-	-	-	SSE2
+punpcklqdq	xmm,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
+punpcklqdq	m128,xmm	allowed	Kraken f354d1e3 AvxOperation.punpckl	X86WP.wpS_punpckl	-	-	SSE2
 vpunpcklqdq	xmm,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklqdq	m128,xmm,xmm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX or AVX-512
 vpunpcklqdq	ymm,ymm,ymm	meaning-not-stepped	Kraken f354d1e3 AvxOperation.vpunpckl	-	-	-	AVX2
@@ -1171,3 +1171,132 @@ pextl	r32,r32,r32	allowed	Graken S1 Operation.pext	X86WP.wpS_pext	test_pdep_pext
 pextl	m32,r32,r32	allowed	Graken S1 Operation.pext	X86WP.wpS_pext	test_pdep_pext.S	-	BMI2 07H:EBX[8]
 pextq	r64,r64,r64	allowed	Graken S1 Operation.pext	X86WP.wpS_pext	test_pdep_pext.S	-	BMI2 07H:EBX[8]
 pextq	m64,r64,r64	allowed	Graken S1 Operation.pext	X86WP.wpS_pext	test_pdep_pext.S	-	BMI2 07H:EBX[8]
+psubb	xmm,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	-	SSE2
+psubb	m128,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	m128 16-byte aligned	SSE2
+psubw	xmm,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	-	SSE2
+psubw	m128,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	m128 16-byte aligned	SSE2
+psubd	xmm,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	-	SSE2
+psubd	m128,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	m128 16-byte aligned	SSE2
+psubq	xmm,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	-	SSE2
+psubq	m128,xmm	allowed	Graken S1 AvxOperation.psub	X86WP.wpS_psub	test_psub.S	m128 16-byte aligned	SSE2
+pmullw	xmm,xmm	allowed	Graken S1 AvxOperation.pmull	X86WP.wpS_pmull	test_pmul.S	-	SSE2
+pmullw	m128,xmm	allowed	Graken S1 AvxOperation.pmull	X86WP.wpS_pmull	test_pmul.S	m128 16-byte aligned	SSE2
+pmulld	xmm,xmm	allowed	Graken S1 AvxOperation.pmull	X86WP.wpS_pmull	test_pmul.S	-	SSE4.1 01H:ECX[19]
+pmulld	m128,xmm	allowed	Graken S1 AvxOperation.pmull	X86WP.wpS_pmull	test_pmul.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pmulhw	xmm,xmm	allowed	Graken S1 AvxOperation.pmulhw	X86WP.wpS_pmulhw	test_pmul.S	-	SSE2
+pmulhw	m128,xmm	allowed	Graken S1 AvxOperation.pmulhw	X86WP.wpS_pmulhw	test_pmul.S	m128 16-byte aligned	SSE2
+pmuludq	xmm,xmm	allowed	Graken S1 AvxOperation.pmuludq	X86WP.wpS_pmuludq	test_pmul.S	-	SSE2
+pmuludq	m128,xmm	allowed	Graken S1 AvxOperation.pmuludq	X86WP.wpS_pmuludq	test_pmul.S	m128 16-byte aligned	SSE2
+pcmpeqb	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	-	SSE2
+pcmpeqb	m128,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	m128 16-byte aligned	SSE2
+pcmpeqw	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	-	SSE2
+pcmpeqw	m128,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	m128 16-byte aligned	SSE2
+pcmpeqd	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	-	SSE2
+pcmpeqd	m128,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	m128 16-byte aligned	SSE2
+pcmpeqq	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	-	SSE4.1 01H:ECX[19]
+pcmpeqq	m128,xmm	allowed	Graken S1 AvxOperation.pcmpeq	X86WP.wpS_pcmpeq	test_pcmpeq.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pcmpgtb	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	-	SSE2
+pcmpgtb	m128,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	m128 16-byte aligned	SSE2
+pcmpgtw	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	-	SSE2
+pcmpgtw	m128,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	m128 16-byte aligned	SSE2
+pcmpgtd	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	-	SSE2
+pcmpgtd	m128,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	m128 16-byte aligned	SSE2
+pcmpgtq	xmm,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	-	SSE4.2 01H:ECX[20]
+pcmpgtq	m128,xmm	allowed	Graken S1 AvxOperation.pcmpgt	X86WP.wpS_pcmpgt	test_pcmpgt.S	m128 16-byte aligned	SSE4.2 01H:ECX[20]
+pminub	xmm,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	-	SSE2
+pminub	m128,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	m128 16-byte aligned	SSE2
+pminuw	xmm,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	-	SSE4.1 01H:ECX[19]
+pminuw	m128,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pminud	xmm,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	-	SSE4.1 01H:ECX[19]
+pminud	m128,xmm	allowed	Graken S1 AvxOperation.pminu	X86WP.wpS_pminu	test_pminmax_u.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pminsb	xmm,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	-	SSE4.1 01H:ECX[19]
+pminsb	m128,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pminsw	xmm,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	-	SSE2
+pminsw	m128,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	m128 16-byte aligned	SSE2
+pminsd	xmm,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	-	SSE4.1 01H:ECX[19]
+pminsd	m128,xmm	allowed	Graken S1 AvxOperation.pmins	X86WP.wpS_pmins	test_pminmax_s.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pmaxub	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	-	SSE2
+pmaxub	m128,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	m128 16-byte aligned	SSE2
+pmaxuw	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	-	SSE4.1 01H:ECX[19]
+pmaxuw	m128,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pmaxud	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	-	SSE4.1 01H:ECX[19]
+pmaxud	m128,xmm	allowed	Graken S1 AvxOperation.pmaxu	X86WP.wpS_pmaxu	test_pminmax_u.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pmaxsb	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	-	SSE4.1 01H:ECX[19]
+pmaxsb	m128,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pmaxsw	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	-	SSE2
+pmaxsw	m128,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	m128 16-byte aligned	SSE2
+pmaxsd	xmm,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	-	SSE4.1 01H:ECX[19]
+pmaxsd	m128,xmm	allowed	Graken S1 AvxOperation.pmaxs	X86WP.wpS_pmaxs	test_pminmax_s.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+packsswb	xmm,xmm	allowed	Graken S1 AvxOperation.packss	X86WP.wpS_packss	test_pack.S	-	SSE2
+packsswb	m128,xmm	allowed	Graken S1 AvxOperation.packss	X86WP.wpS_packss	test_pack.S	m128 16-byte aligned	SSE2
+packssdw	xmm,xmm	allowed	Graken S1 AvxOperation.packss	X86WP.wpS_packss	test_pack.S	-	SSE2
+packssdw	m128,xmm	allowed	Graken S1 AvxOperation.packss	X86WP.wpS_packss	test_pack.S	m128 16-byte aligned	SSE2
+packuswb	xmm,xmm	allowed	Graken S1 AvxOperation.packus	X86WP.wpS_packus	test_pack.S	-	SSE2
+packuswb	m128,xmm	allowed	Graken S1 AvxOperation.packus	X86WP.wpS_packus	test_pack.S	m128 16-byte aligned	SSE2
+packusdw	xmm,xmm	allowed	Graken S1 AvxOperation.packus	X86WP.wpS_packus	test_pack.S	-	SSE4.1 01H:ECX[19]
+packusdw	m128,xmm	allowed	Graken S1 AvxOperation.packus	X86WP.wpS_packus	test_pack.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+psraw	imm,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra_imm	test_psra.S	-	SSE2
+psraw	xmm,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra	test_psra.S	-	SSE2
+psraw	m128,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra	test_psra.S	m128 16-byte aligned	SSE2
+psrad	imm,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra_imm	test_psra.S	-	SSE2
+psrad	xmm,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra	test_psra.S	-	SSE2
+psrad	m128,xmm	allowed	Graken S1 AvxOperation.psra	X86WP.wpS_psra	test_psra.S	m128 16-byte aligned	SSE2
+pslldq	imm,xmm	allowed	Graken S1 AvxOperation.pslldq	X86WP.wpS_pslldq	test_pslldq.S	-	SSE2
+psrldq	imm,xmm	allowed	Graken S1 AvxOperation.psrldq	X86WP.wpS_psrldq	test_pslldq.S	-	SSE2
+pextrb	imm,xmm,r32	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pextrb	imm,xmm,m8	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrb	imm,r32,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrb	imm,m8,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pextrw	imm,xmm,r32	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE2
+pextrw	imm,xmm,m16	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrw	imm,r32,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE2
+pinsrw	imm,m16,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE2
+pextrd	imm,xmm,r32	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pextrd	imm,xmm,m32	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrd	imm,r32,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrd	imm,m32,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pextrq	imm,xmm,r64	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pextrq	imm,xmm,m64	allowed	Graken S1 AvxOperation.pextr	X86WP.wpS_pextr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrq	imm,r64,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pinsrq	imm,m64,xmm	allowed	Graken S1 AvxOperation.pinsr	X86WP.wpS_pinsr	test_pextr_pinsr.S	-	SSE4.1 01H:ECX[19]
+pmovzxbw	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxbw	m64,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxbd	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxbd	m32,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxbq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxbq	m16,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxwd	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxwd	m64,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxwq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxwq	m32,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxdq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovzxdq	m64,xmm	allowed	Graken S1 AvxOperation.pmovzx	X86WP.wpS_pmovzx	test_pmovzx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbw	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbw	m64,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbd	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbd	m32,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxbq	m16,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxwd	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxwd	m64,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxwq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxwq	m32,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxdq	xmm,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+pmovsxdq	m64,xmm	allowed	Graken S1 AvxOperation.pmovsx	X86WP.wpS_pmovsx	test_pmovsx.S	-	SSE4.1 01H:ECX[19]
+ptest	xmm,xmm	allowed	Graken S1 AvxOperation.ptest	X86WP.wpS_ptest	test_ptest.S	-	SSE4.1 01H:ECX[19]
+ptest	m128,xmm	allowed	Graken S1 AvxOperation.ptest	X86WP.wpS_ptest	test_ptest.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pblendvb	xmm,xmm,xmm	allowed	Graken S1 AvxOperation.pblendvb	X86WP.wpS_pblendvb	test_pblendvb.S	-	SSE4.1 01H:ECX[19]
+pblendvb	xmm,m128,xmm	allowed	Graken S1 AvxOperation.pblendvb	X86WP.wpS_pblendvb	test_pblendvb.S	m128 16-byte aligned	SSE4.1 01H:ECX[19]
+pshufhw	imm,xmm,xmm	allowed	Graken S1 AvxOperation.pshufhw	X86WP.wpS_pshufhw	test_pshufhlw.S	-	SSE2
+pshufhw	imm,m128,xmm	allowed	Graken S1 AvxOperation.pshufhw	X86WP.wpS_pshufhw	test_pshufhlw.S	m128 16-byte aligned	SSE2
+pshuflw	imm,xmm,xmm	allowed	Graken S1 AvxOperation.pshuflw	X86WP.wpS_pshuflw	test_pshufhlw.S	-	SSE2
+pshuflw	imm,m128,xmm	allowed	Graken S1 AvxOperation.pshuflw	X86WP.wpS_pshuflw	test_pshufhlw.S	m128 16-byte aligned	SSE2
+movd	r32,xmm	allowed	Graken S1 AvxOperation.movIn	X86WP.wpS_movIn	test_movdq_sse2.S	-	SSE2
+movd	m32,xmm	allowed	Graken S1 AvxOperation.movIn	X86WP.wpS_movIn	test_movdq_sse2.S	-	SSE2
+movd	xmm,r32	allowed	Graken S1 AvxOperation.movOut	X86WP.wpS_movOut	test_movdq_sse2.S	-	SSE2
+movd	xmm,m32	allowed	Graken S1 AvxOperation.movOut	X86WP.wpS_movOut	test_movdq_sse2.S	-	SSE2
+movq	r64,xmm	allowed	Graken S1 AvxOperation.movIn	X86WP.wpS_movIn	test_movdq_sse2.S	-	SSE2
+movq	m64,xmm	allowed	Graken S1 AvxOperation.movIn	X86WP.wpS_movIn	test_movdq_sse2.S	-	SSE2
+movq	xmm,r64	allowed	Graken S1 AvxOperation.movOut	X86WP.wpS_movOut	test_movdq_sse2.S	-	SSE2
+movq	xmm,m64	allowed	Graken S1 AvxOperation.movOut	X86WP.wpS_movOut	test_movdq_sse2.S	-	SSE2
+movq	xmm,xmm	allowed	Graken S1 AvxOperation.movq	X86WP.wpS_movq	test_movdq_sse2.S	-	SSE2

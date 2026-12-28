@@ -27,8 +27,8 @@ bswap ax	ok
 sete eax	ok	
 ret 8	ok	
 movsd xmm0, xmm1	ok	
-movq xmm1, rax	ok	
-movd xmm0, eax	ok	
+pextrb rax, xmm0, 1	ok	
+pcmpestri xmm0, xmm1, 0	ok	
 lock add [rax], eax	ok	
 syscall	ok	
 mov eax, $0f	warning	warning: $ prefix for hexadecimal is deprecated [-w+number-deprecated-hex]

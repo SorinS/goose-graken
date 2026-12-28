@@ -24,7 +24,7 @@ meta def attVerdict (allowed : Std.HashSet String) (att : String) (d : Lean.Expr
   unless (formKeys lx).any allowed.contains do throw s!"the form is not allowed: {(formKeys lx).take 3}"
 
 /--
-info: 1125 rows: the same verdict in both syntaxes (709 allowed, 416 refused)
+info: 1254 rows: the same verdict in both syntaxes (902 allowed, 352 refused)
 different verdicts: 0
 no instance Kraken reads: 47: jmpq *r64 (allowed), jmpq *m64 (allowed), callq *r64 (allowed), callq *m64 (allowed), syscall - (never), sysenter - (never), int - (never), int3 - (never), into - (never), rdtsc - (never), rdtscp - (never), rdpmc - (never), hlt - (never), wrmsr - (never), rdmsr - (never), xsetbv - (never), wrfsbase - (never), wrgsbase - (never), rdfsbase - (never), rdgsbase - (never), lgdt - (never), lidt - (never), mov %cr - (never), mov %dr - (never), ldmxcsr - (never), vldmxcsr - (never), fxrstor - (never), fxrstor64 - (never), xrstor - (never), xrstor64 - (never), xrstors - (never), xrstors64 - (never), fldcw - (never), fldenv - (never), frstor - (never), fninit - (never), finit - (never), fnsave - (never), fsave - (never), pcmpistri - (no-meaning), pcmpestri - (no-meaning), vpcmpeqb_zmm - (no-meaning), kmovq - (no-meaning), vpcmpb - (no-meaning), %fs: - (never), .align imm (meaning-not-stepped), .align imm,imm (not-allowed)
 -/
