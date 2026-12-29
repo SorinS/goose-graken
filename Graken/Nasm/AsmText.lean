@@ -39,7 +39,10 @@ come first, then `section .text` once; `global N` (also `global N:function`), `e
 their line (`N:`, `[A-Za-z_][A-Za-z0-9_]*`); instructions; then optionally `section .rodata` once, holding
 labels, `align n, db 0` (AT&T's `.p2align`; nasm's plain `align` fills with nops) and `db`/`dw`/`dd`/`dq`
 with one number each. A table label is `<function>__<name>`, or declared an object by `static N:data` or
-`global N:data` (AT&T's `.type N, @object`). Comments begin with `;`.
+`global N:data` (AT&T's `.type N, @object`). Comments begin with `;`. A `%line` line (nasm's directive for
+the source line the next lines come from, which goose-goose writes; `Graken.Nasm.Lex`) is an empty line,
+anywhere: `readLine` and `lexLine` give it nothing. The positions (`NAME.lines`, `NAME.rodataLines`) and
+the lines errors name are the file's own lines.
 
 Inside a function, besides AsmRead's `<function>__<name>`, a label may be a NASM local label `.name`, which
 is `<function>.name`; its owner is the function before the dot. A plain `nop` only, as in AsmRead's

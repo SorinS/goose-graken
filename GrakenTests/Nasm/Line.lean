@@ -112,14 +112,17 @@ run_meta logInfo (verdict "bits 64\n%line 100+0 qr_step.goose\n%line 200+0 qr_st
 
 `tests/nasm/line/goose.asm` has two functions as goose-goose writes them, with `%line` lines before the
 instructions of each Goose line, on the first line, between a label and its instruction, two in a row, in
-the table part and on the last line; `forms.asm` has every form above, each before an instruction. Each
-file, read with its `%line` lines and without them (dropped as text: each line that begins with `%line`
-after blanks), must give the same items, the same program and the same AT&T lines, and Kraken's parser
-must read those lines as that program; and the line number of each item, read with the `%line` lines, is
-the line it stands on in the file. -/
+the table part and on the last line; `forms.asm` has every form above, each before an instruction; and
+`tests/nasm/asmtext/line` holds the files of `asm_text_nasm`'s test with `%line` lines (`AsmText.lean`).
+Each file, read with its `%line` lines and without them (dropped as text: each line that begins with
+`%line` after blanks), must give the same items, the same program and the same AT&T lines, and Kraken's
+parser must read those lines (but bytes, which `asm_text_nasm` reads with AsmRead's `byteWord`) as that
+program; and the line number of each item, read with the `%line` lines, is the line it stands on in the
+file. -/
 
 /-- The files with `%line` lines. -/
-def lineFiles : List String := ["tests/nasm/line/goose.asm", "tests/nasm/line/forms.asm"]
+def lineFiles : List String := ["tests/nasm/line/goose.asm", "tests/nasm/line/forms.asm",
+  "tests/nasm/asmtext/line/add3.asm", "tests/nasm/asmtext/line/qr_step.asm", "tests/nasm/asmtext/line/sum4.asm"]
 
 /-- A line that begins with `%line` after blanks. -/
 def isLineLine (l : String) : Bool :=
@@ -156,7 +159,10 @@ def checkFile (path : String) : MetaM String := do
   let att := "\n".intercalate (withLines.toList.filterMap (attOf ·.2))
   unless att == "\n".intercalate (without.toList.filterMap (attOf ·.2)) do
     throwError "{path}: the AT&T lines differ"
-  unless (← Kraken.X64.Parser.Meta.parse att) == prog do
+  -- Kraken's syntax has no `.byte`: `asm_text_nasm` reads a byte with AsmRead's `byteWord`
+  let kraken := withLines.toList.filter (fun (_, i) => match i with | .word 1 _ => false | _ => true)
+  unless (← Kraken.X64.Parser.Meta.parse ("\n".intercalate (kraken.filterMap (attOf ·.2)))) ==
+      kraken.filterMap (·.2.directive?) do
     throwError "{path}: Kraken's parser does not read the AT&T lines as the reader's program"
   unless withLines.toList.map (·.1) == without.toList.map (fun (k, _) => (kept[k - 1]!).1) do
     throwError "{path}: the line numbers are not the file's own lines"
@@ -166,6 +172,9 @@ def checkFile (path : String) : MetaM String := do
 /--
 info: tests/nasm/line/goose.asm: 14 %line lines; with and without them 34 items, 28 directives
 tests/nasm/line/forms.asm: 9 %line lines; with and without them 9 items, 8 directives
+tests/nasm/asmtext/line/add3.asm: 2 %line lines; with and without them 7 items, 3 directives
+tests/nasm/asmtext/line/qr_step.asm: 5 %line lines; with and without them 13 items, 11 directives
+tests/nasm/asmtext/line/sum4.asm: 8 %line lines; with and without them 35 items, 28 directives
 -/
 #guard_msgs in
 run_meta do

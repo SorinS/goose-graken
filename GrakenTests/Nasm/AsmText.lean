@@ -11,7 +11,8 @@ meta import Kraken.X64.Parser
 `tests/nasm/asmtext/twins` holds three files twice, in AT&T syntax (`add3.s`, `qr_step.s`, `sum4.s`; the
 first two are goose-lean's) and in NASM syntax (`.asm`): `asm_text` reads one set, `asm_text_nasm` the
 other, and the programs, tables, labels and function ranges they declare must be the same terms. Then a
-NASM local label, and refusals: where the AT&T twin is refused, so is the NASM one.
+NASM local label, and refusals: where the AT&T twin is refused, so is the NASM one. Last, the NASM twins
+with `%line` lines among their lines: the same terms, with the files' own line numbers.
 -/
 
 open Lean Meta Elab Kraken.X64
@@ -164,5 +165,46 @@ error: asm_text_nasm: size.asm:3: the operation size of 'inc' is not specified: 
 -/
 #guard_msgs in
 asm_text_nasm bad_size from "../../tests/nasm/asmtext/bad/MANIFEST-size-nasm" sha256 "f295f2689c82980dd77d6bd892ca1219945993a1ff2c38235d248ae0f2f287a4" allowed "../../tools/asmread/allowed-instructions.tsv"
+
+/-! `%line` lines, which goose-goose writes before the instructions of each Goose line, are empty lines
+to `asm_text_nasm`: `tests/nasm/asmtext/line` holds the NASM twins again with `%line` lines among their
+lines (on the first line, between a label and its instruction, two in a row, in the table part, on the
+last line), and they declare the same terms. Positions, and the lines that errors name, are the files'
+own lines, not the lines `%line` gives. -/
+
+asm_text_nasm wl from "../../tests/nasm/asmtext/line/MANIFEST" sha256 "2cde1b7f59e99e1d04286f42fb6c0b64fe4134d813e4505c0a730918987e0c75" allowed "../../tools/asmread/allowed-instructions.tsv"
+
+/--
+info: with %line lines, asm_text_nasm declares the same 7 constants as without them
+-/
+#guard_msgs in
+run_meta do
+  let ns := `GrakenTests.Nasm.AsmTextTest
+  for c in sameConsts do
+    unless (← getConstInfo (ns ++ `nasm ++ c)).value! == (← getConstInfo (ns ++ `wl ++ c)).value! do
+      throwError "{c} differs with %line lines"
+  logInfo m!"with %line lines, asm_text_nasm declares the same {sameConsts.length} constants as without them"
+
+example : wl.code = nasm.code := rfl
+example : wl.code = att.code := rfl
+
+#guard wl.lines == [("add3.asm", 7), ("add3.asm", 9), ("add3.asm", 10), ("qr_step.asm", 5),
+  ("qr_step.asm", 7), ("qr_step.asm", 8), ("qr_step.asm", 9), ("qr_step.asm", 11), ("qr_step.asm", 12),
+  ("qr_step.asm", 14), ("qr_step.asm", 15), ("qr_step.asm", 16), ("qr_step.asm", 17), ("qr_step.asm", 19),
+  ("sum4.asm", 6), ("sum4.asm", 8), ("sum4.asm", 9), ("sum4.asm", 10), ("sum4.asm", 11), ("sum4.asm", 14),
+  ("sum4.asm", 15), ("sum4.asm", 16), ("sum4.asm", 17), ("sum4.asm", 19), ("sum4.asm", 20), ("sum4.asm", 22),
+  ("sum4.asm", 24), ("sum4.asm", 25), ("sum4.asm", 26), ("sum4.asm", 27), ("sum4.asm", 28)]
+
+-- the instruction after `%line 102+0 rcl.goose` is the file's line 8
+/--
+error: asm_text_nasm: line_rcl.asm:8: 'rcl rax, 1' (in AT&T: 'rclq $1, %rax'): the form is not allowed: [rclq	imm,r64]
+-/
+#guard_msgs in
+asm_text_nasm bad_line_rcl from "../../tests/nasm/asmtext/bad/MANIFEST-line-rcl-nasm" sha256 "b7adba0d614bd7a935843c880e71f35ce28bab5f5b48c3a21ca263e844cb17dd" allowed "../../tools/asmread/allowed-instructions.tsv"
+/--
+error: asm_text_nasm: line_bad.asm:5: '%line N-M', a negative increment, is not supported (nasm takes it): %line N[+M] [file], with N and M in decimal
+-/
+#guard_msgs in
+asm_text_nasm bad_line from "../../tests/nasm/asmtext/bad/MANIFEST-line-bad-nasm" sha256 "f3f787745985aa0fbd4e7b7fbb6879a883b991773dc589b18f193e8838aa0e38" allowed "../../tools/asmread/allowed-instructions.tsv"
 
 end GrakenTests.Nasm.AsmTextTest

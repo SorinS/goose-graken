@@ -230,7 +230,9 @@ line, instructions, and optionally `section .rodata` with labels,
 `align n, db 0` and `db`/`dw`/`dd`/`dq` of one number each; a table is
 `<function>__<name>` or declared by `static T:data`. Inside a function a NASM
 local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
-`asm_file` blocks are not supported.
+`%line` lines are empty lines, anywhere in a file, and the positions
+(`text.lines`, `text.rodataLines`) and the lines errors name are the file's
+own lines. `asm_file` blocks are not supported.
 
 ### How it is tested
 
@@ -240,10 +242,10 @@ local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
 |---|---|
 | `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 190 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
 | `Verdicts` | for the 1,578 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (1,350 allowed, 228 refused) |
-| `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
+| `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins'; the NASM twins with `%line` lines among their lines (`tests/nasm/asmtext/line`) give the same terms, with the files' own lines in `lines` and in two refusals |
 | `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,510 forms of the allowed list, 153 lines of hand-written programs with their data words, 179 lines of the shift and rotate group (`shifts.asm`), 297 lines of the other integer rows Graken added (`integer.asm`), and the 638 distinct lines goose-goose emits for its tests (`goose-goose.asm`, at nasm's default `-Ox`), none of them outside the decoder's table; 14 lines of the forms, EVEX, are outside it (under Plans); the lines marked `divergent:` differ as the table above says |
 | `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, the 44 of `reader-refuses.asm` that nasm assembles, and the 35 `%line` lines of `line.asm`, 15 of which nasm refuses and 20 it takes, each message beside nasm's |
-| `Line` | the reader refuses the lines nasm does not read as one: a line ending in `\`, even in a comment, and a carriage return, NUL or ^Z, each beside the bytes nasm writes for it; it reads the line number, increment and file name of nine forms of `%line` as nasm 3.02's DWARF line table has them, each an empty line; its line numbers and errors after `%line` lines are the text's own lines; and the files of `tests/nasm/line` (two functions as goose-goose writes them, with 14 `%line` lines among them; every form above), read with and without their `%line` lines, give the same items, the same program and the same AT&T lines, which Kraken's parser reads as that program |
+| `Line` | the reader refuses the lines nasm does not read as one: a line ending in `\`, even in a comment, and a carriage return, NUL or ^Z, each beside the bytes nasm writes for it; it reads the line number, increment and file name of nine forms of `%line` as nasm 3.02's DWARF line table has them, each an empty line; its line numbers and errors after `%line` lines are the text's own lines; and the files of `tests/nasm/line` (two functions as goose-goose writes them, with 14 `%line` lines among them; every form above) and of `tests/nasm/asmtext/line`, read with and without their `%line` lines, give the same items, the same program and the same AT&T lines, which Kraken's parser reads as that program (but bytes, which it has no directive for) |
 
 CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
 `NASM=path` for another nasm) regenerates `tests/nasm/bytes/forms.asm` (by
