@@ -3,17 +3,20 @@
 
 The decoder is trusted by the byte check: it is the claim that a processor reads these bytes
 as these instructions. For each row named below, this script writes the bytes of the row's
-opcode after each prefix set of PREFIXES, with every ModRM byte (and after it the SIB bytes of
-SIBS where the ModRM byte asks for one, the displacement it asks for, and the immediate of
-the row), and has them disassembled by LLVM (llvm-mc --disassemble, one run per instruction)
-and by GNU binutils (objdump -D -b binary, AT&T with suffixes). tools/decoder/CrossCheck.lean
-(lake env lean) then decodes each with Doppio.Bytes.decode and reads each disassembler's AT&T
-text with Kraken's AT&T parser: where the decoder gives an instruction, it must be both
-disassemblers' (the same value of Kraken's syntax, immediates modulo their width) and take as
-many bytes. An instruction whose text Kraken's parser cannot read (a spelling or a form Kraken
-does not have) is not compared, and is listed apart, to be checked by hand. Where the decoder
-gives none, the instructions are counted by why (`reason`), with what the disassemblers make of
-one of them. It exits nonzero if any instruction is read otherwise.
+opcode after each prefix set of PREFIXES (and the row's own prefix sets), with every ModRM byte
+(and after it the SIB bytes of SIBS where the ModRM byte asks for one, the displacement it asks
+for, and the immediate of the row), and has them disassembled by LLVM (llvm-mc --disassemble,
+one run per instruction) and by GNU binutils (objdump -D -b binary, AT&T with suffixes). A row
+without ModRM (an opcode alone, or eight with a register in the low three bits, `+r`) is written
+after each prefix set with its immediate or relative target at the edges of its field.
+tools/decoder/CrossCheck.lean (lake env lean) then decodes each with Doppio.Bytes.decode and
+reads each disassembler's AT&T text with Kraken's AT&T parser: where the decoder gives an
+instruction, it must be both disassemblers' (the same value of Kraken's syntax, immediates
+modulo their width) and take as many bytes. An instruction whose text Kraken's parser cannot
+read (a spelling or a form Kraken does not have) is not compared, and is listed apart, to be
+checked by hand. Where the decoder gives none, the instructions are counted by why (`reason`),
+with what the disassemblers make of one of them. It exits nonzero if any instruction is read
+otherwise.
 
 Usage:  tools/decoder/crosscheck.py [ROW...]      ROW: a key of ROWS (default: all of them)
         LLVM_MC=path, OBJDUMP=path (a GNU objdump for x86-64) pick the disassemblers;
@@ -30,10 +33,19 @@ import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# row: (opcode bytes, immediate bytes)
+
+def row(op, imm=0, modrm=True, plus_r=False, rel=False, more=()):
+    """A row of the decoder: its opcode bytes; the bytes of its immediate (a number; 'z' for 2 after
+    66 without REX.W and 4 otherwise, Iz; or a dict by the register field of ModRM, /k, for a group
+    whose members differ); whether it has ModRM, a register in the low three bits of the opcode
+    (+r) or a relative target of one byte; and prefix sets of its own, tried besides PREFIXES."""
+    return {"op": op, "imm": imm, "modrm": modrm, "plus_r": plus_r, "rel": rel, "more": [list(m) for m in more]}
+
+
 ROWS = {
-    "C0": ([0xC0], 1), "C1": ([0xC1], 1), "D0": ([0xD0], 0), "D1": ([0xD1], 0), "D2": ([0xD2], 0),
-    "D3": ([0xD3], 0), "0FBE": ([0x0F, 0xBE], 0), "0FBF": ([0x0F, 0xBF], 0), "8D": ([0x8D], 0),
+    "C0": row([0xC0], 1), "C1": row([0xC1], 1), "D0": row([0xD0]), "D1": row([0xD1]), "D2": row([0xD2]),
+    "D3": row([0xD3]), "0FBE": row([0x0F, 0xBE]), "0FBF": row([0x0F, 0xBF]), "8D": row([0x8D]),
+    "FF": row([0xFF]),
 }
 PREFIXES = [[], [0x66], [0x40], [0x41], [0x42], [0x44], [0x48], [0x49], [0x4C], [0x4F],
             [0x66, 0x41], [0x66, 0x48], [0xF2], [0xF3], [0x67]]
@@ -44,6 +56,27 @@ DISP8, DISP32 = [0x80], [0x21, 0x43, 0x65, 0x87]  # -128, -0x789abcdf: sign exte
 IMM = 0x9C
 # and for the rows with an immediate, the counts at the edges, of ecx at each width
 IMMS = [0x00, 0x01, 0x07, 0x08, 0x0F, 0x10, 0x1F, 0x20, 0x3F, 0x40, 0x7F, 0x80, 0xFF]
+# the immediates of a row without ModRM, by their bytes
+EDGES = {1: IMMS + [0x9C], 2: [0x0000, 0x0001, 0x7FFF, 0x8000, 0xFFFF, 0x9C9C],
+         4: [0x00000000, 0x00000001, 0x0000007F, 0x00000080, 0x7FFFFFFF, 0x80000000, 0xFFFFFFFF, 0x9C9C9C9C]}
+
+
+def rex_w(pre):
+    return any(0x48 <= b < 0x50 for b in pre)
+
+
+def imm_size(spec, pre, k):
+    """The bytes of the immediate of a row after the prefixes pre, with the register field k."""
+    n = spec["imm"]
+    if isinstance(n, dict):
+        n = n.get(k, 0)
+    if n == "z":
+        return 2 if 0x66 in pre and not rex_w(pre) else 4
+    return n
+
+
+def le(v, n):
+    return [v >> (8 * j) & 0xFF for j in range(n)]
 
 
 def operand_bytes(modrm):
@@ -62,17 +95,29 @@ def operand_bytes(modrm):
     return tails
 
 
-def cases(row):
+def cases(name):
     """The instructions of a row: (bytes, the number of prefix bytes)."""
-    op, nimm = ROWS[row]
+    spec = ROWS[name]
+    op = spec["op"]
     out = []
-    for pre in PREFIXES:
+    if not spec["modrm"]:
+        ops = [op[:-1] + [op[-1] + r] for r in range(8)] if spec["plus_r"] else [op]
+        for pre in PREFIXES + spec["more"]:
+            for o in ops:
+                if spec["rel"]:
+                    out += [(pre + o + [d], len(pre)) for d in range(256)]
+                    continue
+                n = imm_size(spec, pre, 0)
+                out += [(pre + o + le(v, n), len(pre)) for v in (EDGES[n] if n else [0])]
+        return out
+    for pre in PREFIXES + spec["more"]:
         for modrm in range(256):
+            n = imm_size(spec, pre, modrm >> 3 & 7)
             for tail in operand_bytes(modrm):
-                out.append((pre + op + [modrm] + tail + [IMM] * nimm, len(pre)))
-    if nimm:
-        for pre in ([], [0x66], [0x48]):
-            for k in range(8):
+                out.append((pre + op + [modrm] + tail + [IMM] * n, len(pre)))
+    for pre in ([], [0x66], [0x48]):
+        for k in range(8):
+            if imm_size(spec, pre, k) == 1:
                 for i in IMMS:
                     out.append((pre + op + [0xC1 | k << 3, i], len(pre)))
     return out
@@ -142,12 +187,13 @@ def gnu_all(objdump, allcases):
     out = []
     for i, bs in enumerate(allcases):
         enc, text = first.get(i, ([], "(bad)"))
+        text = clean(text)
         if "(bad)" in text or not text:
             out.append("-")
         elif enc == bs:
-            out.append(clean(text))
+            out.append(text)
         else:
-            out.append(f"len={len(enc)}: {clean(text)}")
+            out.append(f"len={len(enc)}: {text}")
     return out
 
 
@@ -181,7 +227,7 @@ def main():
             verdict = [l.rstrip("\n").split("\t") for l in f]
     if len(verdict) != len(allcases):
         sys.exit(f"CrossCheck.lean judged {len(verdict)} of {len(allcases)} instructions")
-    wrong = unread_all = 0
+    wrong = unread_all = agree_all = refused_all = 0
     for row in rows:
         idx = [i for i, c in enumerate(allcases) if c[0] == row]
         agree = sum(1 for i in idx if verdict[i][0] == "agree")
@@ -190,6 +236,8 @@ def main():
         refused = [i for i in idx if verdict[i][0] == "refused"]
         wrong += len(bad)
         unread_all += len(unread)
+        agree_all += agree
+        refused_all += len(refused)
         print(f"{row}: {len(idx)} instructions, {agree} read alike by the decoder, llvm-mc and objdump, "
               f"{len(bad)} not, {len(unread)} not compared, {len(refused)} refused by the decoder")
         ugroups = {}
@@ -208,8 +256,8 @@ def main():
             print(f"    {len(ix):5}  {why}; e.g. {hexs(allcases[i][1])}: llvm-mc {llvm[i]}, objdump {gnu[i]}")
         for i in bad:
             print(f"    NOT ALIKE {hexs(allcases[i][1])}: decoder {verdict[i][1]}, llvm-mc {llvm[i]}, objdump {gnu[i]}")
-    print(f"{len(allcases)} instructions; {wrong} that the decoder reads otherwise than llvm-mc or objdump, "
-          f"{unread_all} not compared")
+    print(f"{len(allcases)} instructions; {agree_all} read alike by all three, {refused_all} refused by the decoder, "
+          f"{wrong} that the decoder reads otherwise than llvm-mc or objdump, {unread_all} not compared")
     sys.exit(1 if wrong else 0)
 
 
@@ -217,21 +265,30 @@ def reason(row, bs, npre, llvm, gnu):
     """Why the decoder refuses an instruction a disassembler reads (or that both refuse)."""
     if llvm == "-" and gnu == "-":
         return "refused by both disassemblers too"
-    pre, modrm = bs[:npre], bs[npre + len(ROWS[row][0])]
+    spec = ROWS[row]
+    pre, after = bs[:npre], bs[npre + len(spec["op"]):]
+    k = after[0] >> 3 & 7 if spec["modrm"] else None
+    mod = after[0] >> 6 if spec["modrm"] else None
     if 0xF2 in pre or 0xF3 in pre:
         return "F2 or F3 before it (rep, repne)"
     if 0x67 in pre:
         return "67 before it (32-bit addresses)"
-    if row in ("C0", "C1", "D0", "D1", "D2", "D3") and modrm >> 3 & 7 == 6:
+    if row in ("C0", "C1", "D0", "D1", "D2", "D3") and k == 6:
         return "/6, blank in Intel's map (AMD's second shl)"
-    if 0x66 in pre and any(0x48 <= b < 0x50 for b in pre):
+    if 0x66 in pre and rex_w(pre):
         return "66 with REX.W (REX.W wins)"
     if 0x66 in pre and row in ("C0", "D0", "D2"):
         return "66 before an operation on bytes"
     if 0x66 in pre and row == "0FBF":
         return "66 0F BF (movsx of a word to a word)"
-    if row == "8D" and modrm >> 6 == 3:
+    if row == "8D" and mod == 3:
         return "lea of a register"
+    if row == "FF" and k in (3, 5):
+        return "FF /3, /5: far call and jmp"
+    if row == "FF" and k in (2, 4):
+        return "FF /2, /4: call and jmp through r/m64, not in the table"
+    if row == "FF" and k == 6 and 0x66 in pre:
+        return "66 before push (16 bits)"
     return "other"
 
 
