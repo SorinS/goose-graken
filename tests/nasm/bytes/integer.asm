@@ -10,7 +10,8 @@
 ; forms nasm writes in the other order (divergent); push of a 4-byte number (68: nasm -O0 writes every
 ; push of a number so), pop of memory (8F /0), mov of an immediate byte to a byte register (B0+r), and
 ; call and jmp through a register or memory (FF /2, /4); the string moves and stores at each width,
-; once and with rep (A4, A5, AA, AB).
+; once and with rep (A4, A5, AA, AB); jrcxz (E3) by 0, backward, and by 127 and -128 bytes over 10-byte
+; movs and nops.
 bits 64
 default rel
 L:
@@ -284,3 +285,47 @@ strings:
     rep stosw
     rep stosd
     rep stosq
+jrcxz_forms:
+    jrcxz .next
+.next:
+    jrcxz jrcxz_forms
+    jrcxz .edge
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+.edge:
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    mov rax, 0x123456789abcdef0
+    nop
+    nop
+    nop
+    nop
+    nop
+    nop
+    jrcxz .edge

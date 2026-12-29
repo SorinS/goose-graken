@@ -185,8 +185,10 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             /4); and, beside Doppio's rows, rowString, the
                             string moves and stores (A4, A5, AA, AB) once
                             and with rep (F3), which decode tries before
-                            Doppio's one-byte rows. Doppio's other rows are
-                            unchanged
+                            Doppio's one-byte rows; jrcxz (E3), read as a
+                            new constructor of Doppio's Decoded, jrcxz, as
+                            a conditional jump is read as Decoded.jcc.
+                            Doppio's other rows are unchanged
 
 
 Graken's own files

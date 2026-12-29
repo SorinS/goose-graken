@@ -15,16 +15,17 @@ the decoder's instruction must be the reader's, with
 
 * the labels at their addresses (nasm's flat binary starts at 0) and `after_current_instruction` at the
   end of the instruction, so that a branch, a call or a RIP-relative operand is a distance, as the
-  decoder gives it; a conditional jump is the decoder's `Decoded.jcc` with that distance;
+  decoder gives it; a conditional jump is the decoder's `Decoded.jcc` with that distance, `jrcxz` (at 64-bit
+  addresses) its `Decoded.jrcxz`;
 * the immediates of an operation narrower than 64 bits taken modulo `2 ^ width` (the decoder gives
   `0..2^width-1`, Kraken's parser and the reader the number as written; Kraken reads the low bits only).
 
 Data words are compared with their bytes. A line the decoder has no row for is counted, by mnemonic: the
 decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
-no others (no EVEX, `jrcxz`, ...). The lines marked `divergent:` in a fixture are those whose
-instruction nasm writes otherwise than the text says; each must differ from the decoder's reading, and all others
-must not. `goose-goose` is every distinct line goose-goose emits for its tests (`tools/nasm/goose_goose.py`):
-none of them may be outside the decoder's table.
+no others (no EVEX, ...). The lines marked `divergent:` in a fixture are those whose instruction nasm writes
+otherwise than the text says; each must differ from the decoder's reading, and all others must not.
+`goose-goose` is every distinct line goose-goose emits for its tests (`tools/nasm/goose_goose.py`): none of them
+may be outside the decoder's table.
 -/
 
 open Lean Meta Kraken.X64 Graken.Nasm GrakenTests.Nasm Doppio.Bytes
@@ -127,9 +128,11 @@ def checkFixture (name : String) : MetaM String := do
         let ok : Bool := len == bs.length && match d, i with
           | .instr j, i => norm j == norm (resolve addr next i)
           | .jcc cc rel, .regular _ _ (.jcc cc' l) => cc == cc' && addr[l]?.map (· - next) == some rel.toInt
+          | .jrcxz rel, .regular aw _ (.jrcxz l) => aw == .W64 && addr[l]?.map (· - next) == some rel.toInt
           | _, _ => false
         let got := match d with
-          | .instr j => showI j | .jcc cc rel => s!"j{cc} {rel.toInt} (distance)" | .syscall => "syscall"
+          | .instr j => showI j | .jcc cc rel => s!"j{cc} {rel.toInt} (distance)"
+          | .jrcxz rel => s!"jrcxz {rel.toInt} (distance)" | .syscall => "syscall"
         if ok && isDivergent n then wrong := wrong.push s!"line {n}: '{text}' is marked divergent but reads the same"
         else if ok then same := same + 1
         else if isDivergent n then divergent := divergent.push s!"  {text}  ->  {got}"
@@ -180,10 +183,10 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1509 instructions read as the decoder reads nasm's bytes
+info: forms: 1510 instructions read as the decoder reads nasm's bytes
  divergent, as marked (1):
   xchg bl, al  ->  xchg al, bl
- not in the decoder's table: 15 lines: jrcxz, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
+ not in the decoder's table: 14 lines: vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
@@ -193,7 +196,7 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
 /--
-info: integer: 256 instructions read as the decoder reads nasm's bytes
+info: integer: 297 instructions read as the decoder reads nasm's bytes
  divergent, as marked (4):
   xchg al, bl  ->  xchg bl, al
   xchg r10b, dil  ->  xchg dil, r10b

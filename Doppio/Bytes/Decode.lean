@@ -7,7 +7,7 @@
 -- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), shld and shrd (0F A4, A5, AC,
 -- AD), bsf (0F BC), xchg of bytes and with rax (86, 90+r), push imm32 (68), pop m64 (8F /0), mov r8, imm8
 -- (B0+r), call and jmp through r/m64 (FF /2, /4), the string moves and stores with and without rep (A4, A5,
--- AA, AB), nop (90), cld (FC) and std (FD).
+-- AA, AB), nop (90), cld (FC), std (FD) and jrcxz (E3, read as Decoded.jrcxz).
 module
 
 public import Kraken.X64.Syntax
@@ -47,9 +47,10 @@ one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map
 (`0F BA /4` to `/7`); `shld` and `shrd` by an immediate byte or `cl` (`0F A4`, `A5`, `AC`, `AD`); `bsf` (`0F BC`,
 beside Doppio's `bsr`); `xchg` of bytes (`86`) and of a register with `ax`, `eax` or `rax` (`90+r`), and `nop`
 (`90` without REX.B); `push` of a 4-byte number (`68`), `pop` of r/m64 (`8F /0`), `mov` of an immediate byte to a
-byte register (`B0+r`), `call` and `jmp` through r/m64 (`FF /2`, `/4`); `cld` (`FC`) and `std` (`FD`). They read the
-prefixes as Doppio's do, but for the string moves and stores, `movs` and `stos` once or with `rep` (`A4`, `A5`, `AA`,
-`AB`), which read `F3` themselves (`rowString`). `tools/decoder/crosscheck.py` checks them, and `lea`
+byte register (`B0+r`), `call` and `jmp` through r/m64 (`FF /2`, `/4`); `cld` (`FC`), `std` (`FD`) and `jrcxz`
+(`E3`, read as `Decoded.jrcxz`, as a conditional jump is read as `Decoded.jcc`). They read the prefixes as Doppio's
+do, but for the string moves and stores, `movs` and `stos` once or with `rep` (`A4`, `A5`, `AA`, `AB`), which read
+`F3` themselves (`rowString`). `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -97,6 +98,10 @@ inductive Decoded where
   /-- A conditional jump over `rel` bytes, counted from the end of the instruction. Kraken's syntax names the target
   of a conditional jump by a label and has no form with a number, so the decoder has this one. -/
   | jcc (cc : CondCode) (rel : Int64)
+  /-- (Graken) `jrcxz` (`E3`) over `rel` bytes, counted from the end of the instruction: a jump if `rcx` is zero. As for
+  a conditional jump, Kraken's syntax names its target by a label and has no form with a number. (Doppio's
+  `Decoded.interp`, which Graken does not have, has no case for it.) -/
+  | jrcxz (rel : Int64)
   /-- The system call `syscall` (`0F 05`): the processor enters the operating system. Kraken's syntax has no such
   instruction and its semantics no meaning for it; no instruction of a text resolves to it (`resolve`), and
   `Decoded.interp` gives it no meaning. The decoder reads it so that the bytes of a routine that makes a system call
@@ -338,6 +343,8 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       if k % 8 = 0 then ok (.mov (rmAt p .W8 m) (.imm i)) rest else none
   | 0xC7 => (modrm p bs).bind fun (k, m, rest) => (imm p.immBytes v rest).bind fun (i, rest) =>
       if k % 8 = 0 then ok (.mov (rmAt p v m) (.imm i)) rest else none
+  -- (Graken) E3  jrcxz rel8 (`67 E3` would be jecxz; 67 is no prefix `decode` reads)
+  | 0xE3 => (rel 1 bs).map fun (d, rest) => (.jrcxz d, rest)
   -- E8  call rel32        E9  jmp rel32        EB  jmp rel8
   | 0xE8 => (rel 4 bs).bind fun (d, rest) => ok (w := .W64) (.call (.rel (.int64 d))) rest
   | 0xE9 => (rel 4 bs).bind fun (d, rest) => ok (w := .W64) (.jmp (.rel (.int64 d))) rest

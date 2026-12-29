@@ -88,12 +88,18 @@ run_meta do
       let mine := match d with
         | .instr i => toString (Kraken.Directive.instr i : Directive)
         | .jcc cc rel => s!"j{cc} {rel.toInt}"
+        | .jrcxz rel => s!"jrcxz {rel.toInt}"
         | .syscall => "syscall"
       let mut wrong := n != bs.length
       let mut unread := false
       for t in [llvm, gnu] do
         if t == "-" || t.startsWith "len" then
           wrong := true
+          continue
+        -- Kraken's syntax names the target of `jrcxz` by a label: the decoder's distance and the disassemblers' (as
+        -- `crosscheck.py` writes GNU's) are compared as text
+        if let .jrcxz _ := d then
+          if t != mine then wrong := true
           continue
         let j ← match read[t]? with
           | some j => pure j

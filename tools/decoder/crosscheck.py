@@ -67,6 +67,7 @@ ROWS.update({
 STRING_PREFIXES = REXES + [[0xF3, 0x48], [0xF3, 0x41], [0xF3, 0x4F], [0x66, 0xF3], [0xF3, 0x66], [0xF2, 0x48],
                            [0xF3, 0x66, 0x48], [0x48, 0xF3], [0xF3, 0xF3], [0xF3, 0x67]]
 ROWS.update({op: row([int(op, 16)], modrm=False, more=STRING_PREFIXES) for op in ("A4", "A5", "AA", "AB")})
+ROWS["E3"] = row([0xE3], modrm=False, rel=True, more=REXES)
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
 SIBS = [0x24, 0x25, 0x63, 0xBD, 0xF8]
@@ -224,6 +225,11 @@ def gnu_all(objdump, allcases):
     for i, bs in enumerate(allcases):
         enc, text = first.get(i, ([], "(bad)"))
         text = clean(text)
+        # GNU writes a relative target as the address it reaches in the file; llvm-mc and the decoder,
+        # as the distance from the end of the instruction
+        m = re.fullmatch(r"jrcxz 0x([0-9a-f]+)", text)
+        if m:
+            text = f"jrcxz {int(m.group(1), 16) - (i * SLOT + len(enc))}"
         if "(bad)" in text or not text:
             out.append("-")
         elif enc == bs:
@@ -340,8 +346,8 @@ def reason(row, bs, npre, llvm, gnu):
         return "lea of a register"
     if row == "FF" and k in (3, 5):
         return "FF /3, /5: far call and jmp"
-    if row == "FF" and k in (2, 4) and 0x66 in pre:
-        return "66 before call or jmp (a 16-bit target to AMD, ignored by Intel)"
+    if (row == "FF" and k in (2, 4) or row == "E3") and 0x66 in pre:
+        return "66 before call, jmp or jrcxz (a 16-bit target to AMD, ignored by Intel)"
     if (row == "FF" and k == 6 or row in ("68", "8F")) and 0x66 in pre:
         return "66 before push or pop (16 bits)"
     if 0x66 in pre and row == "B0+r":
