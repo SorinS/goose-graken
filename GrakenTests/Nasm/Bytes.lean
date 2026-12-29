@@ -23,7 +23,8 @@ Data words are compared with their bytes. A line the decoder has no row for is c
 decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
 no others (no EVEX, `bt`, string instructions, ...). The lines marked `divergent:` in a fixture are those whose
 instruction nasm writes otherwise than the text says; each must differ from the decoder's reading, and all others
-must not.
+must not. `goose-goose` is every distinct line goose-goose emits for its tests (`tools/nasm/goose_goose.py`):
+none of them may be outside the decoder's table.
 -/
 
 open Lean Meta Kraken.X64 Graken.Nasm GrakenTests.Nasm Doppio.Bytes
@@ -189,3 +190,8 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
+/--
+info: goose-goose: 638 instructions read as the decoder reads nasm's bytes
+-/
+#guard_msgs in
+run_meta do logInfo (← checkFixture "goose-goose")

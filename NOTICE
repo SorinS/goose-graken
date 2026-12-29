@@ -138,6 +138,10 @@ hold text adapted from the projects above, and say so in their header:
   tests/nasm/asmtext/twins/add3.s, qr_step.s
                             goose-lean's asm/text/add3.s and
                             asm/text/qr_step/qr_step.s, unchanged.
+  tests/nasm/bytes/goose-goose.asm
+                            the instruction lines goose-goose
+                            (github.com/SorinS/goose-goose) emits for its
+                            tests, at the commit its header names.
   GrakenTests/Demo/Clmul.lean
                             follows the proof of goose-lean's
                             asm/GooseAsm/Add3.lean.
