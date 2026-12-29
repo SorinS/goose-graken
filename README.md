@@ -417,8 +417,8 @@ them in 0.9 s and con-ron in 2.4 s, both in their `--verified` mode.
 DeepMind's model has been checked against Sail, Unicorn and qemu but never
 against a processor. `tools/deepmind/apple/check.sh` checks it against an
 Apple M1, an AArch64 processor DeepMind never tested on (macOS on Apple
-silicon only, so not in CI; `~/Dev/Goose/scripts/graken-apple-check.sh` runs
-it):
+silicon only, so not in CI; run `tools/deepmind/apple/check.sh [CASES [SEED]]`
+on such a Mac):
 
 - `forms.h` lists 243 instructions, each a line of assembly with operands
   among v0–v7 and x0–x7: AES (6: `AESE`, `AESD`, `AESMC`, `AESIMC`, two in
