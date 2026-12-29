@@ -124,9 +124,9 @@ globs = ["Arm64.Testing.Conformance.+", "Arm64.Testing.SystemISATest",
 name = "KernelSat"
 globs = ["ProofLib.BV.KernelSat"]
 
-# The model's half of the Apple silicon check (tools/deepmind/apple): it runs
+# The model's half of the silicon check (tools/deepmind/silicon): it runs
 # the words native.c ran on the processor through decode and execInstPure.
-# Built on demand by tools/deepmind/apple/check.sh, not by lake build.
+# Built on demand by tools/deepmind/silicon/check.sh, not by lake build.
 [[lean_exe]]
-name = "dm_apple_eval"
-root = "tools.deepmind.apple.AppleEval"
+name = "dm_silicon_eval"
+root = "tools.deepmind.silicon.SiliconEval"

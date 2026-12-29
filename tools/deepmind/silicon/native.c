@@ -6,7 +6,7 @@
  * vector registers v0-v7, the general-purpose registers x0-x7, NZCV and FPSR. Each instruction is
  * the 32-bit word clang's integrated assembler made of its text, patched into a copy of a small
  * stub in a MAP_JIT page; the stub loads the inputs, executes the word and stores the same
- * registers back. The records go to OUT (or standard output) for AppleEval.lean, which runs the
+ * registers back. The records go to OUT (or standard output) for SiliconEval.lean, which runs the
  * same words on the same inputs in the model and compares:
  *
  *   header   "DMAPPLE1", u32 forms, u32 cases

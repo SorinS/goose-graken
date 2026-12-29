@@ -7,7 +7,7 @@ import Arm64.Testing.Harness.Encode
 /-!
 # The Apple silicon check: DeepMind's model against the processor
 
-`dm_apple_eval RECORDS [SHOWN]` reads what `native` (`tools/deepmind/apple/native.c`) wrote: for each
+`dm_silicon_eval RECORDS [SHOWN]` reads what `native` (`tools/deepmind/silicon/native.c`) wrote: for each
 instruction of `forms.h`, the 32-bit word clang assembled and, for each case, the inputs it gave the
 processor and the outputs it read back (v0–v7, x0–x7, NZCV, FPSR). For each form it decodes the word with
 DeepMind's `Arm64.decode`, runs `Arm64.execInstPure` on a `CpuState Unit Unit` holding the inputs at
@@ -120,7 +120,7 @@ public def main (args : List String) : IO UInt32 := do
       | [p] => some (p, 1000000000)
       | [p, n] => some (p, n.toNat!)
       | _ => none)
-    | do IO.eprintln "usage: dm_apple_eval RECORDS [SHOWN]"; return 2
+    | do IO.eprintln "usage: dm_silicon_eval RECORDS [SHOWN]"; return 2
   let h ← IO.FS.Handle.mk path .read
   let head ← readExact h 16
   if String.fromUTF8? (head.extract 0 8) != some "DMAPPLE1" then

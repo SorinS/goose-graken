@@ -2,7 +2,7 @@
  *
  * The instructions the Apple silicon check runs, one per line: F(family, text). native.c
  * assembles each text with clang's integrated assembler, so the word that runs on the processor
- * and the word that DeepMind's model decodes (AppleEval.lean) are the same 32 bits. Operands are
+ * and the word that DeepMind's model decodes (SiliconEval.lean) are the same 32 bits. Operands are
  * only v0-v7 and x0-x7 (w0-w7), whose values the check sets and reads back; the stub uses x8,
  * x16 and x17 and no form may name them. Every family is one the model claims (its
  * Arm64/Trusted/ISA/README.md): the crypto extensions, CRC32, TBL/TBX, a sample of integer NEON

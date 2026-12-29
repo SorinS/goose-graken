@@ -64,7 +64,7 @@ AT&T assembly as Intel syntax.
 ## Building
 
 ```bash
-lake build              # every library and executable but dm_apple_eval (below)
+lake build              # every library and executable but dm_silicon_eval (below)
 ```
 
 The toolchain is `leanprover/lean4:v4.37.1` (`lean-toolchain`); with elan
@@ -97,7 +97,7 @@ python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed
 ```
 
 CI (`.github/workflows/ci.yml`) runs `lake build` and all four on
-ubuntu-latest, and builds `dm_apple_eval`.
+ubuntu-latest, and builds `dm_silicon_eval`.
 
 ## NASM
 
@@ -415,9 +415,9 @@ them in 0.9 s and con-ron in 2.4 s, both in their `--verified` mode.
 ### Apple silicon
 
 DeepMind's model has been checked against Sail, Unicorn and qemu but never
-against a processor. `tools/deepmind/apple/check.sh` checks it against an
+against a processor. `tools/deepmind/silicon/check.sh` checks it against an
 Apple M1, an AArch64 processor DeepMind never tested on (macOS on Apple
-silicon only, so not in CI; run `tools/deepmind/apple/check.sh [CASES [SEED]]`
+silicon only, so not in CI; run `tools/deepmind/silicon/check.sh [CASES [SEED]]`
 on such a Mac):
 
 - `forms.h` lists 243 instructions, each a line of assembly with operands
@@ -442,7 +442,7 @@ on such a Mac):
   the integer conversions. It refuses to run unless FPCR is 0, the value the
   model pins, and checks first that the stub with a `NOP` gives back its
   inputs.
-- `AppleEval.lean` (`dm_apple_eval`, built on demand, not by `lake build`)
+- `SiliconEval.lean` (`dm_silicon_eval`, built on demand, not by `lake build`)
   decodes the same word with DeepMind's `Arm64.decode`, runs
   `Arm64.execInstPure` on a `CpuState Unit Unit` holding the same inputs,
   and requires the model to run (status `.Running`, PC + 4) and to give the
