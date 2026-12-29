@@ -152,7 +152,7 @@ def checkFixture (name : String) : MetaM String := do
     (if wrong.isEmpty then "" else "\n WRONG:\n" ++ "\n".intercalate wrong.toList)
 
 /--
-info: programs: 141 instructions read as the decoder reads nasm's bytes, 5 lines of data words are nasm's bytes
+info: programs: 148 instructions read as the decoder reads nasm's bytes, 5 lines of data words are nasm's bytes
  not in the decoder's table: 5 lines: call, jmp, pop, push ×2
 -/
 #guard_msgs in
@@ -184,3 +184,8 @@ info: forms: 1379 instructions read as the decoder reads nasm's bytes
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
+/--
+info: shifts: 179 instructions read as the decoder reads nasm's bytes
+-/
+#guard_msgs in
+run_meta do logInfo (← checkFixture "shifts")

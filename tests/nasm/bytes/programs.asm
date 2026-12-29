@@ -52,6 +52,13 @@ addressing:
     lea eax, [rax+rbx*2+4]
     lea rax, [rel helper]
     lea r11, [rdi*2+rdi]
+    lea eax, [rdi*4]
+    lea eax, [rdi*8+5]
+    lea rax, [rdi*4-1]
+    lea edx, [r13*8+0x7fffffff]
+    lea r9, [r12*4-0x80000000]
+    lea ax, [rbp*8+2]
+    lea rcx, [nosplit rsi*2]
 immediates:
     add rax, 127
     add rax, 128
