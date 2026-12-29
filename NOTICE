@@ -203,6 +203,10 @@ hold text adapted from the projects above, and say so in their header:
                             af5086ea) states.
   tools/deepmind/recheck-bv.sh
                             follows goose-lean's asm/recheck.sh.
+  tools/deepmind/apple/     the Apple silicon check (forms.h, native.c,
+                            AppleEval.lean, check.sh), Graken's own; it
+                            runs DeepMind's model through its decode and
+                            execInstPure, and quotes nothing of it.
 
 Among Graken's own files, some stand beside Kraken's and Doppio's in their
 directories: Kraken/X64/Aes.lean, Sha1.lean, Gfni.lean, Bits.lean,

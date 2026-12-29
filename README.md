@@ -373,6 +373,12 @@ Left out, and why:
   `Equivalence/`, and everything outside `arm64-semantics/`: the libsignal
   proofs and `third_party/` (libsignal's AGPL code among it).
 
+Two of the copied modules can act when elaborated, and only when used:
+`file_bytes%` (`AsmCore/Surface/FileBytes.lean`) reads a file and runs
+`sha256sum` on it, and `include_bytes%` (`AsmCore/Surface/IncludeBytes.lean`)
+reads a file; nothing here uses either. `bv_kernel` writes a CNF file under
+`.lake/bv_kernel_tmp/`, runs `cadical` on it and reads its proof.
+
 ### `bv_kernel`
 
 `bv_kernel` (`ProofLib.BV.KernelSat`) proves a fixed-width bit-vector goal:
@@ -400,11 +406,49 @@ goose-lean's `asm/recheck.sh` does: the toolchain's lean4export writes the 25
 theorems and what they use, 2,981 declarations (34 MB), and con-leche accepts
 them in 0.9 s and con-ron in 2.4 s, both in their `--verified` mode.
 
-Two of the copied modules can act when elaborated, and only when used:
-`file_bytes%` (`AsmCore/Surface/FileBytes.lean`) reads a file and runs
-`sha256sum` on it, and `include_bytes%` (`AsmCore/Surface/IncludeBytes.lean`)
-reads a file; nothing here uses either. `bv_kernel` writes a CNF file under
-`.lake/bv_kernel_tmp/`, runs `cadical` on it and reads its proof.
+### Apple silicon
+
+DeepMind's model has been checked against Sail, Unicorn and qemu but never
+against a processor. `tools/deepmind/apple/check.sh` checks it against an
+Apple M1, an AArch64 processor DeepMind never tested on (macOS on Apple
+silicon only, so not in CI; `~/Dev/Goose/scripts/graken-apple-check.sh` runs
+it):
+
+- `forms.h` lists 243 instructions, each a line of assembly with operands
+  among v0–v7 and x0–x7: AES (6: `AESE`, `AESD`, `AESMC`, `AESIMC`, two in
+  place), SHA-1 (6), SHA-256 (4), SHA-512 (4), SHA-3 (7: `EOR3`, `BCAX`,
+  `RAX1`, `XAR` with four rotations), PMULL and PMULL2 in both widths (4),
+  CRC32 and CRC32C at every width (8), TBL and TBX with one to four tables
+  (12), integer NEON (109: arithmetic, logic, compares, across-lane and
+  widening forms, by-element `MUL`, `UMULL` and `SDOT`/`UDOT`, shifts with
+  their immediates, narrowing, `REV16`/`REV32`/`REV64`, `EXT`, `ZIP`, `UZP`,
+  `TRN`, `DUP`, `INS`, `UMOV`, `SMOV`, `MOVI`, `MVNI`, `ORR` immediate),
+  saturating NEON that sets FPSR.QC (11), moves between the register files
+  (6), base integer (31: flags, carries, `UMULH`, divides, bitfields,
+  `CCMP`, ...) and scalar IEEE floating point (35, with FPSR's flags and
+  `FCMP`'s NZCV).
+- `native.c` (clang) runs each one on the processor: the word clang's
+  assembler made of the line is patched into a stub in a `MAP_JIT` page,
+  which loads random inputs into v0–v7, x0–x7, NZCV and FPSR, executes the
+  word and stores them back. The inputs lean to the edges: special words,
+  small bytes (table indices), and in floating-point lanes zeros,
+  infinities, quiet and signalling NaNs, subnormals, ties, and the bounds of
+  the integer conversions. It refuses to run unless FPCR is 0, the value the
+  model pins, and checks first that the stub with a `NOP` gives back its
+  inputs.
+- `AppleEval.lean` (`dm_apple_eval`, built on demand, not by `lake build`)
+  decodes the same word with DeepMind's `Arm64.decode`, runs
+  `Arm64.execInstPure` on a `CpuState Unit Unit` holding the same inputs,
+  and requires the model to run (status `.Running`, PC + 4) and to give the
+  processor's v0–v7, x0–x7, NZCV and FPSR; it prints every difference with
+  its inputs, and says whether DeepMind's encoder gives the word back.
+
+On an M1 (macOS 26.6.2, Apple clang 21), with seed 1 and 4,096 cases per
+instruction, then seed 2 and 16,384: 4,976,640 cases, and the model and the
+processor agree on every one; every word decodes, and the encoder gives
+each back. The vector form of `UDOT` (`udot v0.4s, v1.16b, v2.16b`) does not
+decode: the model has `SDOT` and `UDOT` by element only, as its README says,
+so `forms.h` takes the by-element form.
 
 ## License
 
