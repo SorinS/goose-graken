@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""Check rows of the byte decoder (Doppio/Bytes/Decode.lean) against two disassemblers.
+
+The decoder is trusted by the byte check: it is the claim that a processor reads these bytes
+as these instructions. For each row named below, this script writes the bytes of the row's
+opcode after each prefix set of PREFIXES, with every ModRM byte (and after it the SIB bytes of
+SIBS where the ModRM byte asks for one, the displacement it asks for, and the immediate of
+the row), and has them disassembled by LLVM (llvm-mc --disassemble, one run per instruction)
+and by GNU binutils (objdump -D -b binary, AT&T with suffixes). tools/decoder/CrossCheck.lean
+(lake env lean) then decodes each with Doppio.Bytes.decode and reads each disassembler's AT&T
+text with Kraken's AT&T parser: where the decoder gives an instruction, it must be both
+disassemblers' (the same value of Kraken's syntax, immediates modulo their width) and take as
+many bytes. Where it gives none, the instructions are counted by why (`reason`), with what the
+disassemblers make of one of them. It exits nonzero if any instruction is read otherwise.
+
+Usage:  tools/decoder/crosscheck.py [ROW...]      ROW: a key of ROWS (default: all of them)
+        LLVM_MC=path, OBJDUMP=path (a GNU objdump for x86-64) pick the disassemblers;
+        KEEP=file.tsv keeps the table CrossCheck.lean reads.
+"""
+
+import concurrent.futures
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+# row: (opcode bytes, immediate bytes)
+ROWS = {
+    "C0": ([0xC0], 1), "C1": ([0xC1], 1), "D0": ([0xD0], 0), "D1": ([0xD1], 0), "D2": ([0xD2], 0),
+    "D3": ([0xD3], 0), "0FBE": ([0x0F, 0xBE], 0), "0FBF": ([0x0F, 0xBF], 0), "8D": ([0x8D], 0),
+}
+PREFIXES = [[], [0x66], [0x40], [0x41], [0x42], [0x44], [0x48], [0x49], [0x4C], [0x4F],
+            [0x66, 0x41], [0x66, 0x48], [0xF2], [0xF3], [0x67]]
+# SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
+# with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
+SIBS = [0x24, 0x25, 0x63, 0xBD, 0xF8]
+DISP8, DISP32 = [0x80], [0x21, 0x43, 0x65, 0x87]  # -128, -0x789abcdf: sign extension
+IMM = 0x9C
+# and for the rows with an immediate, the counts at the edges, of ecx at each width
+IMMS = [0x00, 0x01, 0x07, 0x08, 0x0F, 0x10, 0x1F, 0x20, 0x3F, 0x40, 0x7F, 0x80, 0xFF]
+
+
+def operand_bytes(modrm):
+    """The bytes after ModRM that ModRM asks for, one list per SIB choice."""
+    mod, rm = modrm >> 6, modrm & 7
+    if mod == 3:
+        return [[]]
+    tails = []
+    for sib in (SIBS if rm == 4 else [None]):
+        t = [] if sib is None else [sib]
+        if mod == 1:
+            t += DISP8
+        elif mod == 2 or (mod == 0 and rm == 5) or (mod == 0 and sib is not None and sib & 7 == 5):
+            t += DISP32
+        tails.append(t)
+    return tails
+
+
+def cases(row):
+    """The instructions of a row: (bytes, the number of prefix bytes)."""
+    op, nimm = ROWS[row]
+    out = []
+    for pre in PREFIXES:
+        for modrm in range(256):
+            for tail in operand_bytes(modrm):
+                out.append((pre + op + [modrm] + tail + [IMM] * nimm, len(pre)))
+    if nimm:
+        for pre in ([], [0x66], [0x48]):
+            for k in range(8):
+                for i in IMMS:
+                    out.append((pre + op + [0xC1 | k << 3, i], len(pre)))
+    return out
+
+
+def hexs(bs):
+    return "".join(f"{b:02x}" for b in bs)
+
+
+def clean(text):
+    """A disassembler's AT&T text as Kraken's parser reads it: no comment, single spaces, no %riz/%eiz
+    (an index field of 100, no index), no REX prefix GNU names because no field of it is used."""
+    text = text.split("#")[0].strip()
+    text = re.sub(r"^(rex(\.[WRXB]+)?\s+)+", "", text)
+    text = re.sub(r",%[re]iz(,\d)?", "", text)
+    text = re.sub(r"\(\)", "", text)
+    return re.sub(r"\s+", " ", text.replace(", ", ","))
+
+
+def llvm_one(llvm_mc, bs):
+    """llvm-mc's reading of the bytes bs: its text if it reads them as one instruction (one line and no
+    warning: what an instruction leaves over of them would be another line or a warning), '-' if it
+    refuses the first byte (or wants more bytes), 'len<N: text' if it reads a shorter one there."""
+    r = subprocess.run([llvm_mc, "--disassemble", "-triple=x86_64"],
+                       input=" ".join(f"0x{b:02x}" for b in bs), capture_output=True, text=True)
+    insns = [l.strip() for l in r.stdout.splitlines() if l.strip()]
+    if re.search(r"^<stdin>:1:1: warning", r.stderr, re.M) or not insns:
+        return "-"
+    if len(insns) == 1 and "warning" not in r.stderr:
+        return clean(insns[0])
+    return f"len<{len(bs)}: {clean(insns[0])}"
+
+
+def gnu_objdump():
+    for cand in [os.environ.get("OBJDUMP"), "x86_64-elf-objdump", "gobjdump", "x86_64-linux-gnu-objdump", "objdump"]:
+        if not cand or not shutil.which(cand):
+            continue
+        v = subprocess.run([cand, "--version"], capture_output=True, text=True).stdout
+        if v.startswith("GNU objdump"):
+            return cand, v.splitlines()[0]
+    sys.exit("no GNU objdump (OBJDUMP=path); macOS's objdump is LLVM's, the same disassembler as llvm-mc")
+
+
+SLOT = 32
+GNU_LINE = re.compile(r"^\s*([0-9a-f]+):\t((?:[0-9a-f]{2} )+)\s*\t?(.*)$")
+
+
+def gnu_all(objdump, allcases):
+    """GNU's reading of each case: each in a slot of 32 bytes filled with nop (90), so that whatever
+    objdump makes of a case, it is in step again at the next slot."""
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "cases.bin")
+        with open(path, "wb") as f:
+            for bs in allcases:
+                f.write(bytes(bs + [0x90] * (SLOT - len(bs))))
+        p = subprocess.Popen([objdump, "-D", "-b", "binary", "-m", "i386:x86-64", "-M", "suffix",
+                              "--insn-width=16", path], stdout=subprocess.PIPE, text=True)
+        first = {}
+        for line in p.stdout:
+            m = GNU_LINE.match(line)
+            if not m:
+                continue
+            off = int(m.group(1), 16)
+            if off % SLOT == 0:
+                first[off // SLOT] = ([int(x, 16) for x in m.group(2).split()], m.group(3))
+        p.wait()
+    out = []
+    for i, bs in enumerate(allcases):
+        enc, text = first.get(i, ([], "(bad)"))
+        if "(bad)" in text or not text:
+            out.append("-")
+        elif enc == bs:
+            out.append(clean(text))
+        else:
+            out.append(f"len={len(enc)}: {clean(text)}")
+    return out
+
+
+def main():
+    rows = sys.argv[1:] or list(ROWS)
+    for r in rows:
+        if r not in ROWS:
+            sys.exit(f"{r}: not a row of {', '.join(ROWS)}")
+    llvm_mc = os.environ.get("LLVM_MC") or shutil.which("llvm-mc") or "/opt/homebrew/opt/llvm/bin/llvm-mc"
+    lv = subprocess.run([llvm_mc, "--version"], capture_output=True, text=True).stdout
+    llvm_version = next((l.strip() for l in lv.splitlines() if "version" in l), "llvm-mc")
+    objdump, gnu_version = gnu_objdump()
+    print(f"{llvm_version}; {gnu_version}")
+    allcases = [(r, bs, n) for r in rows for bs, n in cases(r)]
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as ex:
+        llvm = list(ex.map(lambda c: llvm_one(llvm_mc, c[1]), allcases))
+    gnu = gnu_all(objdump, [bs for _, bs, _ in allcases])
+    keep = os.environ.get("KEEP")
+    with tempfile.TemporaryDirectory() as tmp:
+        tsv = keep or os.path.join(tmp, "crosscheck.tsv")
+        verdicts = os.path.join(tmp, "verdicts.txt")
+        with open(tsv, "w") as f:
+            f.write("row\tbytes\tllvm\tgnu\n")
+            for (r, bs, _), a, b in zip(allcases, llvm, gnu):
+                f.write(f"{r}\t{hexs(bs)}\t{a}\t{b}\n")
+        res = subprocess.run(["lake", "env", "lean", "tools/decoder/CrossCheck.lean"], cwd=ROOT,
+                             env={**os.environ, "CROSSCHECK_TSV": os.path.abspath(tsv), "CROSSCHECK_OUT": verdicts})
+        if res.returncode != 0:
+            sys.exit("tools/decoder/CrossCheck.lean failed")
+        with open(verdicts) as f:
+            verdict = [l.rstrip("\n").split("\t") for l in f]
+    if len(verdict) != len(allcases):
+        sys.exit(f"CrossCheck.lean judged {len(verdict)} of {len(allcases)} instructions")
+    wrong = 0
+    for row in rows:
+        idx = [i for i, c in enumerate(allcases) if c[0] == row]
+        agree = sum(1 for i in idx if verdict[i][0] == "agree")
+        bad = [i for i in idx if verdict[i][0] == "wrong"]
+        refused = [i for i in idx if verdict[i][0] == "refused"]
+        wrong += len(bad)
+        print(f"{row}: {len(idx)} instructions, {agree} read alike by the decoder, llvm-mc and objdump, "
+              f"{len(bad)} not, {len(refused)} refused by the decoder")
+        groups = {}
+        for i in refused:
+            why = reason(row, allcases[i][1], allcases[i][2], llvm[i], gnu[i])
+            groups.setdefault(why, []).append(i)
+        for why, ix in sorted(groups.items(), key=lambda g: -len(g[1])):
+            i = ix[0]
+            print(f"    {len(ix):5}  {why}; e.g. {hexs(allcases[i][1])}: llvm-mc {llvm[i]}, objdump {gnu[i]}")
+        for i in bad:
+            print(f"    NOT ALIKE {hexs(allcases[i][1])}: decoder {verdict[i][1]}, llvm-mc {llvm[i]}, objdump {gnu[i]}")
+    print(f"{len(allcases)} instructions; {wrong} that the decoder reads otherwise than llvm-mc or objdump")
+    sys.exit(1 if wrong else 0)
+
+
+def reason(row, bs, npre, llvm, gnu):
+    """Why the decoder refuses an instruction a disassembler reads (or that both refuse)."""
+    if llvm == "-" and gnu == "-":
+        return "refused by both disassemblers too"
+    pre, modrm = bs[:npre], bs[npre + len(ROWS[row][0])]
+    if 0xF2 in pre or 0xF3 in pre:
+        return "F2 or F3 before it (rep, repne)"
+    if 0x67 in pre:
+        return "67 before it (32-bit addresses)"
+    if row in ("C0", "C1", "D0", "D1", "D2", "D3") and modrm >> 3 & 7 == 6:
+        return "/6, blank in Intel's map (AMD's second shl)"
+    if 0x66 in pre and any(0x48 <= b < 0x50 for b in pre):
+        return "66 with REX.W (REX.W wins)"
+    if 0x66 in pre and row in ("C0", "D0", "D2"):
+        return "66 before an operation on bytes"
+    if 0x66 in pre and row == "0FBF":
+        return "66 0F BF (movsx of a word to a word)"
+    if row == "8D" and modrm >> 6 == 3:
+        return "lea of a register"
+    return "other"
+
+
+if __name__ == "__main__":
+    main()

@@ -34,7 +34,8 @@ not occur:
   of bytes, but `/6`, which Intel's map leaves blank.
 
 (Graken) Among Doppio's rows, Graken's rows of the shift and rotate group (above) and of `movsx` (`0F BE`, `0F BF`),
-which goose-goose's code uses, read the prefixes as Doppio's do.
+which goose-goose's code uses, read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+(`8D`), against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
 opcode maps `0F 38` and `0F 3A`, and VEX (`C4` and two bytes, `C5` and one), for the SSE2 to SSE4.2 integer
