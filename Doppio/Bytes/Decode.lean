@@ -6,7 +6,8 @@
 -- allowed list's other integer instructions: inc and dec of bytes (FE), the other operations of one operand of
 -- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), shld and shrd (0F A4, A5, AC,
 -- AD), bsf (0F BC), xchg of bytes and with rax (86, 90+r), push imm32 (68), pop m64 (8F /0), mov r8, imm8
--- (B0+r), call and jmp through r/m64 (FF /2, /4), nop (90), cld (FC) and std (FD).
+-- (B0+r), call and jmp through r/m64 (FF /2, /4), the string moves and stores with and without rep (A4, A5,
+-- AA, AB), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -47,7 +48,8 @@ one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map
 beside Doppio's `bsr`); `xchg` of bytes (`86`) and of a register with `ax`, `eax` or `rax` (`90+r`), and `nop`
 (`90` without REX.B); `push` of a 4-byte number (`68`), `pop` of r/m64 (`8F /0`), `mov` of an immediate byte to a
 byte register (`B0+r`), `call` and `jmp` through r/m64 (`FF /2`, `/4`); `cld` (`FC`) and `std` (`FD`). They read the
-prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+prefixes as Doppio's do, but for the string moves and stores, `movs` and `stos` once or with `rep` (`A4`, `A5`, `AA`,
+`AB`), which read `F3` themselves (`rowString`). `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -57,7 +59,8 @@ of the vector ones (with VAES and VPCLMULQDQ). Each of these rows reads its own 
 manual fixes them, and VEX.vvvv `1111b` where the instruction has no use for it; other prefixes give `none`.
 
 Everything else is `none`: no segment, lock or address-size prefix, no `F2` or `F3` but as the mandatory prefix of a
-row of Graken's, no EVEX, no opcode outside the table below.
+row of Graken's or `F3` as the `rep` of a string move or store (`rowString`), no EVEX, no opcode outside the table
+below.
 
 What an answer of `decode` means is `Decoded.interp` (`Doppio/Bytes/Meaning.lean`): Kraken's semantics of the
 instruction. Two rows are of a kind of their own:
@@ -106,7 +109,8 @@ structure Prefixes where
   /-- The operand-size prefix `66` is there. -/
   opsize : Bool
   /-- (Graken) The prefix `F2` (`0xF2`) or `F3` (`0xF3`), or neither (`0`). Only a row that takes it as its
-  mandatory prefix reads it; before any other row it is refused. -/
+  mandatory prefix reads it, and the string moves and stores read `F3` as `rep`; before any other row it is
+  refused. -/
   rep : Nat
   /-- A REX prefix `40..4F` is there. -/
   rex : Bool
@@ -385,6 +389,21 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       | 2 => ok (w := .W64) (.call target) rest
       | 4 => ok (w := .W64) (.jmp target) rest
       | _ => none
+  | _ => none
+
+/-- (Graken) **The string moves and stores**, once or with `F3` (`rep`): `A4` `movsb`, `A5` `movsw`, `movsd`, `movsq`,
+`AA` `stosb`, `AB` `stosw`, `stosd`, `stosq`, at 64-bit addresses (`67`, which would make them 32-bit, is no prefix
+that `decode` reads). These rows read the prefixes themselves (`decode` tries them before `row`): `66` as Doppio's
+rows read it, only before a move or store of 16 bits; `F3` as `rep`; and `F2` before none of them (Intel's `repne` is
+for `cmps` and `scas`). -/
+def rowString (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
+  let rep := p.rep == 0xF3
+  if p.rep == 0xF2 then none else
+  match op with
+  | 0xA4 => if p.opsize then none else ok (w := .W8) (.movs rep) bs
+  | 0xA5 => if p.opsize && p.w then none else ok (w := p.width) (.movs rep) bs
+  | 0xAA => if p.opsize then none else ok (w := .W8) (.stos rep) bs
+  | 0xAB => if p.opsize && p.w then none else ok (w := p.width) (.stos rep) bs
   | _ => none
 
 /-- **The opcode map, two-byte opcodes `0F op`.** -/
@@ -1137,7 +1156,8 @@ written out so that the length is positive by the definition alone (`decode_pos`
 def decode (bs : List Nat) : Option (Decoded × Nat) :=
   let (p, body) := prefixes bs
   -- (Graken) each answer says whether its row read the prefixes itself (`true`: Graken's rows, which take
-  -- `66`, `F2` or `F3` as a mandatory prefix), or not (`false`: Doppio's rows, under Doppio's test of `66`)
+  -- `66`, `F2` or `F3` as a mandatory prefix or `F3` as `rep`), or not (`false`: Doppio's rows, under Doppio's test
+  -- of `66`)
   let out : Option ((Decoded × List Nat) × Bool) := match body with
     | [] => none
     | op :: rest =>
@@ -1152,7 +1172,10 @@ def decode (bs : List Nat) : Option (Decoded × Nat) :=
           match sse0F p op rest with
           | some d => some (d, true)
           | none => (row0F p op rest).map (·, false)
-      else (row p op rest).map (·, false)
+      else
+        match rowString p op rest with
+        | some d => some (d, true)
+        | none => (row p op rest).map (·, false)
   out.bind fun ((d, rest), own) =>
     if ¬ own ∧ (p.opsize ∧ ¬ d.wide16 ∨ p.rep ≠ 0) then none
     else if rest.length < bs.length then some (d, bs.length - rest.length) else none

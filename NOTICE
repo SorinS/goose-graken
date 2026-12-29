@@ -182,7 +182,11 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             which 90 without REX.B stays nop); push imm32
                             (68), pop m64 (8F /0), mov r8, imm8 (B0+r); call
                             and jmp through r/m64 in Doppio's row FF (/2,
-                            /4). Doppio's other rows are unchanged
+                            /4); and, beside Doppio's rows, rowString, the
+                            string moves and stores (A4, A5, AA, AB) once
+                            and with rep (F3), which decode tries before
+                            Doppio's one-byte rows. Doppio's other rows are
+                            unchanged
 
 
 Graken's own files

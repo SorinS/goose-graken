@@ -21,7 +21,7 @@ the decoder's instruction must be the reader's, with
 
 Data words are compared with their bytes. A line the decoder has no row for is counted, by mnemonic: the
 decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
-no others (no EVEX, string instructions, ...). The lines marked `divergent:` in a fixture are those whose
+no others (no EVEX, `jrcxz`, ...). The lines marked `divergent:` in a fixture are those whose
 instruction nasm writes otherwise than the text says; each must differ from the decoder's reading, and all others
 must not. `goose-goose` is every distinct line goose-goose emits for its tests (`tools/nasm/goose_goose.py`):
 none of them may be outside the decoder's table.
@@ -180,10 +180,10 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1493 instructions read as the decoder reads nasm's bytes
+info: forms: 1509 instructions read as the decoder reads nasm's bytes
  divergent, as marked (1):
   xchg bl, al  ->  xchg al, bl
- not in the decoder's table: 31 lines: jrcxz, movsb, movsd, movsq, movsw, rep ×8, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
+ not in the decoder's table: 15 lines: jrcxz, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
@@ -193,7 +193,7 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
 /--
-info: integer: 240 instructions read as the decoder reads nasm's bytes
+info: integer: 256 instructions read as the decoder reads nasm's bytes
  divergent, as marked (4):
   xchg al, bl  ->  xchg bl, al
   xchg r10b, dil  ->  xchg dil, r10b

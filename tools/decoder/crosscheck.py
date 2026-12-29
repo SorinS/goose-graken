@@ -63,6 +63,10 @@ ROWS.update({
     "68": row([0x68], "z", modrm=False, more=REXES), "8F": row([0x8F]),
     "B0+r": row([0xB0], 1, modrm=False, plus_r=True, more=REXES),
 })
+# the string moves and stores, after every REX byte and with rep (F3) before REX, 66 or both
+STRING_PREFIXES = REXES + [[0xF3, 0x48], [0xF3, 0x41], [0xF3, 0x4F], [0x66, 0xF3], [0xF3, 0x66], [0xF2, 0x48],
+                           [0xF3, 0x66, 0x48], [0x48, 0xF3], [0xF3, 0xF3], [0xF3, 0x67]]
+ROWS.update({op: row([int(op, 16)], modrm=False, more=STRING_PREFIXES) for op in ("A4", "A5", "AA", "AB")})
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
 SIBS = [0x24, 0x25, 0x63, 0xBD, 0xF8]
@@ -142,16 +146,31 @@ def hexs(bs):
     return "".join(f"{b:02x}" for b in bs)
 
 
+# the register a string store stores, by its width suffix
+STOS_REG = {"b": "al", "w": "ax", "l": "eax", "q": "rax"}
+
+
 def clean(text):
     """A disassembler's AT&T text as Kraken's parser reads it: no comment, single spaces, no %riz/%eiz
-    (an index field of 100, no index), no REX prefix GNU names because no field of it is used; the
-    `*` of a call or jump through a register or memory dropped (Kraken writes `callq %rax`)."""
+    (an index field of 100, no index), no REX prefix GNU names because no field of it is used (also
+    after rep); the
+    `*` of a call or jump through a register or memory dropped (Kraken writes `callq %rax`); and a
+    string move or store without its operands when they are those of 64-bit addresses (Kraken
+    writes `rep movsb`)."""
     text = text.split("#")[0].strip()
     text = re.sub(r"^(rex(\.[WRXB]+)?\s+)+", "", text)
+    text = re.sub(r"^rep (rex(\.[WRXB]+)?\s+)+", "rep ", text)
     text = re.sub(r",%[re]iz(,\d)?", "", text)
     text = re.sub(r"\(\)", "", text)
     text = re.sub(r"\s+", " ", text.replace(", ", ","))
-    return re.sub(r"^((?:call|jmp)q?) \*", r"\1 ", text)
+    text = re.sub(r"^((?:call|jmp)q?) \*", r"\1 ", text)
+    m = re.fullmatch(r"((?:rep )?)movs([bwlq]) (?:%ds:)?\(%rsi\),(?:%es:)?\(%rdi\)", text)
+    if m:
+        return f"{m.group(1)}movs{m.group(2)}"
+    m = re.fullmatch(r"((?:rep )?)stos([bwlq]) %(\w+),(?:%es:)?\(%rdi\)", text)
+    if m and STOS_REG[m.group(2)] == m.group(3):
+        return f"{m.group(1)}stos{m.group(2)}"
+    return text
 
 
 def llvm_one(llvm_mc, bs):
@@ -290,6 +309,19 @@ def reason(row, bs, npre, llvm, gnu):
         return "F3 90: pause"
     if row == "0FBC" and 0xF2 in pre:
         return "F2 0F BC (F3 0F BC is tzcnt)"
+    if row in ("A4", "A5", "AA", "AB"):
+        if pre[:1] == [0x48]:
+            return "REX before another prefix (the processor ignores it)"
+        if pre.count(0xF3) > 1:
+            return "F3 twice"
+        if 0xF2 in pre:
+            return "F2 before a string move or store (repne, for cmps and scas)"
+        if 0x67 in pre:
+            return "67 before it (32-bit addresses)"
+        if 0x66 in pre and rex_w(pre):
+            return "66 with REX.W (REX.W wins)"
+        if 0x66 in pre and row in ("A4", "AA"):
+            return "66 before an operation on bytes"
     if 0xF2 in pre or 0xF3 in pre:
         return "F2 or F3 before it (rep, repne)"
     if 0x67 in pre:

@@ -9,7 +9,8 @@
 ; beside tzcnt (F3 0F BC); xchg of bytes (86) and of a register with ax, eax or rax (90+r), and the
 ; forms nasm writes in the other order (divergent); push of a 4-byte number (68: nasm -O0 writes every
 ; push of a number so), pop of memory (8F /0), mov of an immediate byte to a byte register (B0+r), and
-; call and jmp through a register or memory (FF /2, /4).
+; call and jmp through a register or memory (FF /2, /4); the string moves and stores at each width,
+; once and with rep (A4, A5, AA, AB).
 bits 64
 default rel
 L:
@@ -266,3 +267,20 @@ call_jmp:
     jmp qword [rdi+rsi*8]
     jmp qword [rel L]
     jmp [r13]
+strings:
+    movsb
+    movsw
+    movsd
+    movsq
+    rep movsb
+    rep movsw
+    rep movsd
+    rep movsq
+    stosb
+    stosw
+    stosd
+    stosq
+    rep stosb
+    rep stosw
+    rep stosd
+    rep stosq
