@@ -58,6 +58,7 @@ ROWS.update({
     "0FA3": row([0x0F, 0xA3]), "0FAB": row([0x0F, 0xAB]), "0FB3": row([0x0F, 0xB3]), "0FBB": row([0x0F, 0xBB]),
     "0FBA": row([0x0F, 0xBA], 1),
     "0FA4": row([0x0F, 0xA4], 1), "0FA5": row([0x0F, 0xA5]), "0FAC": row([0x0F, 0xAC], 1), "0FAD": row([0x0F, 0xAD]),
+    "0FBC": row([0x0F, 0xBC], more=[[0x66, 0xF3], [0xF3, 0x66], [0xF3, 0x48]]),
 })
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
@@ -282,6 +283,8 @@ def reason(row, bs, npre, llvm, gnu):
     mod = after[0] >> 6 if spec["modrm"] else None
     if row == "90" and 0xF3 in pre:
         return "F3 90: pause"
+    if row == "0FBC" and 0xF2 in pre:
+        return "F2 0F BC (F3 0F BC is tzcnt)"
     if 0xF2 in pre or 0xF3 in pre:
         return "F2 or F3 before it (rep, repne)"
     if 0x67 in pre:

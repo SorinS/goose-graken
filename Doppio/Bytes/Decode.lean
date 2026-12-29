@@ -5,7 +5,7 @@
 -- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3), movsx (0F BE, 0F BF), and the rows of the
 -- allowed list's other integer instructions: inc and dec of bytes (FE), the other operations of one operand of
 -- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), shld and shrd (0F A4, A5, AC,
--- AD), nop (90), cld (FC) and std (FD).
+-- AD), bsf (0F BC), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -41,8 +41,8 @@ which goose-goose's code uses, and those of the allowed list's other integer ins
 (`FE /0`, `/1`); `not`, `neg`, `mul`, `imul`, `div` and `idiv` of bytes (`F6 /2` to `/7`) and `imul` and `idiv` of
 one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map leaves blank; the bit tests `bt`,
 `bts`, `btr` and `btc` of 16, 32 and 64 bits, by a register (`0F A3`, `AB`, `B3`, `BB`) or an immediate byte
-(`0F BA /4` to `/7`); `shld` and `shrd` by an immediate byte or `cl` (`0F A4`, `A5`, `AC`, `AD`); `nop` (`90`), `cld`
-(`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+(`0F BA /4` to `/7`); `shld` and `shrd` by an immediate byte or `cl` (`0F A4`, `A5`, `AC`, `AD`); `bsf` (`0F BC`,
+beside Doppio's `bsr`); `nop` (`90`), `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -416,6 +416,8 @@ def row0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   | 0xBE => (modrm p bs).bind fun (r, m, rest) => ok (.movsx (.reg (reg p v r)) (rmAt p .W8 m)) rest
   | 0xBF => if p.opsize then none else
       (modrm p bs).bind fun (r, m, rest) => ok (.movsx (.reg (reg p v r)) (rmAt p .W16 m)) rest
+  -- (Graken) 0F BC  bsf Gv, Ev (`F3 0F BC`, tzcnt, is a row of `sse0F`, which `decode` tries first)
+  | 0xBC => (modrm p bs).bind fun (r, m, rest) => ok (.bsf (reg p v r) (rmAt p v m)) rest
   -- 0F BD  bsr Gv, Ev
   | 0xBD => (modrm p bs).bind fun (r, m, rest) => ok (.bsr (reg p v r) (rmAt p v m)) rest
   | _ => none

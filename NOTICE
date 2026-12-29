@@ -177,8 +177,8 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             neg, mul, imul, div and idiv of bytes) and F7
                             (imul and idiv of one operand); the bit tests
                             bt, bts, btr and btc (0F A3, AB, B3, BB, BA);
-                            shld and shrd (0F A4, A5, AC, AD). Doppio's
-                            other rows are unchanged
+                            shld and shrd (0F A4, A5, AC, AD); bsf (0F
+                            BC). Doppio's other rows are unchanged
 
 
 Graken's own files

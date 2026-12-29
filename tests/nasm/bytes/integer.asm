@@ -5,7 +5,8 @@
 ; mul, imul, div and idiv of bytes (F6 /2 to /7), and imul and idiv of one operand at 16, 32 and 64 bits
 ; (F7 /5, /7); bt, bts, btr and btc at 16, 32 and 64 bits by a register (0F A3, AB, B3, BB) and by an
 ; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement;
-; shld and shrd at 16, 32 and 64 bits by an immediate byte and by cl (0F A4, A5, AC, AD).
+; shld and shrd at 16, 32 and 64 bits by an immediate byte and by cl (0F A4, A5, AC, AD); bsf (0F BC)
+; beside tzcnt (F3 0F BC).
 bits 64
 default rel
 L:
@@ -196,3 +197,15 @@ double_shifts:
     shrd qword [rel L], r11, 33
     shrd rdx, rax, cl
     shrd qword [abs 0x1000], r15, cl
+bsf:
+    bsf ax, bx
+    bsf r9w, word [rdi]
+    bsf cx, word [rel L]
+    bsf eax, ebx
+    bsf r10d, dword [rsi+rdi*2+4]
+    bsf esp, dword [rel L]
+    bsf rax, rbx
+    bsf r15, qword [rsp]
+    bsf rbp, qword [rel L]
+    tzcnt eax, ebx
+    tzcnt rax, qword [rdi]
