@@ -1,8 +1,7 @@
 module
 
-import Graken.Nasm
-import Lean.Meta.Basic
-meta import Graken.Nasm
+import GrakenTests.Nasm.Support
+meta import GrakenTests.Nasm.Support
 
 /-!
 # Lines
@@ -108,5 +107,70 @@ info: line 4: the operation size of 'inc' is not specified: write byte, word, dw
 -/
 #guard_msgs in
 run_meta logInfo (verdict "bits 64\n%line 100+0 qr_step.goose\n%line 200+0 qr_step.goose\ninc [rax]\nret")
+
+/-! ## Files with `%line` lines
+
+`tests/nasm/line/goose.asm` has two functions as goose-goose writes them, with `%line` lines before the
+instructions of each Goose line, on the first line, between a label and its instruction, two in a row, in
+the table part and on the last line; `forms.asm` has every form above, each before an instruction. Each
+file, read with its `%line` lines and without them (dropped as text: each line that begins with `%line`
+after blanks), must give the same items, the same program and the same AT&T lines, and Kraken's parser
+must read those lines as that program; and the line number of each item, read with the `%line` lines, is
+the line it stands on in the file. -/
+
+/-- The files with `%line` lines. -/
+def lineFiles : List String := ["tests/nasm/line/goose.asm", "tests/nasm/line/forms.asm"]
+
+/-- A line that begins with `%line` after blanks. -/
+def isLineLine (l : String) : Bool :=
+  ((l.toList.dropWhile (fun c => c == ' ' || c == '\t')).take 5).map Char.toLower == "%line".toList
+
+/-- The lines of a text, with their numbers from 1. -/
+def numbered (text : String) : List (Nat × String) :=
+  let ls := text.splitOn "\n"
+  ((List.range ls.length).zip ls).map fun (i, l) => (i + 1, l)
+
+/-- The AT&T line of an item that has a Kraken directive, as `asm_text_nasm` hands it to Kraken's
+parser: `Graken.Nasm.ATT`'s spelling of an instruction or a data word. -/
+def attOf : Item → Option String
+  | .label n => some (n ++ ":")
+  | .instr i => some (ATT.attLine i)
+  | .word k c => some (ATT.dataLine k c)
+  | .align n f => some s!".align {n}, {f}"
+  | _ => none
+
+/-- A file read with and without its `%line` lines, or what differs. -/
+def checkFile (path : String) : MetaM String := do
+  let text ← IO.FS.readFile path
+  let kept := (numbered text).filter (!isLineLine ·.2)
+  let plain := "\n".intercalate (kept.map (·.2))
+  let withLines ← match readText text with
+    | .ok r => pure r
+    | .error e => throwError "{path}: {e}"
+  let without ← match readText plain with
+    | .ok r => pure r
+    | .error e => throwError "{path} without its %line lines: {e}"
+  unless withLines.map (·.2) == without.map (·.2) do throwError "{path}: the items differ"
+  let some prog := (parseProgram text).toOption | throwError "{path}: no program"
+  unless (parseProgram plain).toOption == some prog do throwError "{path}: the programs differ"
+  let att := "\n".intercalate (withLines.toList.filterMap (attOf ·.2))
+  unless att == "\n".intercalate (without.toList.filterMap (attOf ·.2)) do
+    throwError "{path}: the AT&T lines differ"
+  unless (← Kraken.X64.Parser.Meta.parse att) == prog do
+    throwError "{path}: Kraken's parser does not read the AT&T lines as the reader's program"
+  unless withLines.toList.map (·.1) == without.toList.map (fun (k, _) => (kept[k - 1]!).1) do
+    throwError "{path}: the line numbers are not the file's own lines"
+  let dropped := (numbered text).length - kept.length
+  return s!"{path}: {dropped} %line lines; with and without them {withLines.size} items, {prog.length} directives"
+
+/--
+info: tests/nasm/line/goose.asm: 14 %line lines; with and without them 34 items, 28 directives
+tests/nasm/line/forms.asm: 9 %line lines; with and without them 9 items, 8 directives
+-/
+#guard_msgs in
+run_meta do
+  let mut out : Array String := #[]
+  for f in lineFiles do out := out.push (← checkFile f)
+  logInfo m!"{"\n".intercalate out.toList}"
 
 end GrakenTests.Nasm.LineTest

@@ -48,6 +48,7 @@ inductive Item where
   | extern (name : String)
   | bits (n : Nat)
   | default (rel : Bool)
+  deriving Repr, BEq
 
 /-- The Kraken directive of an item, if it has one. -/
 def Item.directive? : Item → Option Directive
