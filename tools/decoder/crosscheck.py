@@ -54,6 +54,7 @@ REXES = [[b] for b in range(0x40, 0x50)]
 ROWS.update({
     "FE": row([0xFE]), "90": row([0x90], modrm=False, more=REXES), "FC": row([0xFC], modrm=False, more=REXES),
     "FD": row([0xFD], modrm=False, more=REXES),
+    "F6": row([0xF6], {0: 1}), "F7": row([0xF7], {0: "z"}),
 })
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
@@ -286,7 +287,9 @@ def reason(row, bs, npre, llvm, gnu):
         return "/6, blank in Intel's map (AMD's second shl)"
     if 0x66 in pre and rex_w(pre):
         return "66 with REX.W (REX.W wins)"
-    if 0x66 in pre and row in ("C0", "D0", "D2", "FE"):
+    if row in ("F6", "F7") and k == 1:
+        return "/1 of F6 and F7, blank in Intel's map (AMD's second test)"
+    if 0x66 in pre and row in ("C0", "D0", "D2", "FE", "F6"):
         return "66 before an operation on bytes"
     if 0x66 in pre and row == "0FBF":
         return "66 0F BF (movsx of a word to a word)"

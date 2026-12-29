@@ -181,8 +181,8 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1386 instructions read as the decoder reads nasm's bytes
- not in the decoder's table: 139 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, div, idiv ×7, imul ×8, jrcxz, mov, movsb, movsd, movsq, movsw, mul ×2, neg ×2, not ×2, pop, push, rep ×8, shld ×12, shrd ×12, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
+info: forms: 1408 instructions read as the decoder reads nasm's bytes
+ not in the decoder's table: 117 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, jrcxz, mov, movsb, movsd, movsq, movsw, pop, push, rep ×8, shld ×12, shrd ×12, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
@@ -192,7 +192,7 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
 /--
-info: integer: 56 instructions read as the decoder reads nasm's bytes
+info: integer: 97 instructions read as the decoder reads nasm's bytes
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "integer")
