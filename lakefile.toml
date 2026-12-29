@@ -3,12 +3,14 @@
 #
 # Changed from Kraken's lakefile.toml at f354d1e3 (see NOTICE): the package is
 # graken, Doppio's libraries (519cff1) follow Kraken's, built with the
-# options Doppio builds them with, and Graken's own libraries follow those.
-# Kraken's part is as it was.
+# options Doppio builds them with, Graken's own libraries follow those, and
+# DeepMind's AArch64 model and bv_kernel (code-verification af5086ea) come
+# last. Kraken's part is as it was.
 name = "graken"
 version = "0.1.0"
 defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel",
-  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken", "GrakenTests"]
+  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken", "GrakenTests",
+  "AsmCore", "Arm64", "Arm64Testing", "KernelSat"]
 requiresModuleSystem = true
 
 [leanOptions]
@@ -84,3 +86,38 @@ leanOptions = { weak.Elab.async = false }
 name = "GrakenTests"
 globs = ["GrakenTests.+"]
 leanOptions = { weak.Elab.async = false }
+
+# DeepMind's libraries (google-deepmind/code-verification af5086ea, its
+# engine arm64-semantics at v0.90.4; Apache 2.0, see NOTICE), each module at
+# its path and under its name there. Two of them are the two packages DeepMind
+# calls trusted, asm-core and arm64's Arm64 library; DeepMind's own lakefiles
+# also build them with warningAsError, precompileModules and a memory cap,
+# which change nothing in what they prove.
+
+# The ISA-agnostic trusted core: byte memory with permissions, bit-vector,
+# byte and SIMD lane helpers, Linux state and syscalls, the ELF64 loader.
+[[lean_lib]]
+name = "AsmCore"
+globs = ["AsmCore.*"]
+
+# The trusted AArch64 model: syntax, decoder, state, evaluation, the step
+# relation (Arm64.Trusted.ISA), the privileged SystemISA, and the Linux
+# syscall and process layers.
+[[lean_lib]]
+name = "Arm64"
+globs = ["Arm64", "Arm64.Trusted.*"]
+
+# Their concrete instruction tests, which lake build runs: decode, encode and
+# execution conformance (decide +kernel) of the A64, SVE and SystemISA
+# instructions, with the untrusted encoder and the syscall harness they use.
+[[lean_lib]]
+name = "Arm64Testing"
+globs = ["Arm64.Testing.Conformance.+", "Arm64.Testing.SystemISATest",
+  "Arm64.Testing.Harness.Encode", "Arm64.Testing.Harness.SveEncode",
+  "Arm64.Testing.Harness.SyscallExec"]
+
+# bv_kernel: bit-vector goals bit-blasted, refuted by the cadical beside lean
+# and the LRAT proof rebuilt as a term the kernel checks (no ofReduceBool).
+[[lean_lib]]
+name = "KernelSat"
+globs = ["ProofLib.BV.KernelSat"]
