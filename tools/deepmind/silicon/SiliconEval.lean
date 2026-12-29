@@ -217,7 +217,7 @@ public def main (args : List String) : IO UInt32 := do
     if notRun then
       t := { t with notRun := 1 }
       let why := if flags &&& flagRefused != 0 then "the processor refused it (SIGILL)"
-        else if sve && vlBytes != 16 then s!"no SVE at 128 bits here ({feat})"
+        else if sve && vlBytes != 0 && vlBytes != 16 then s!"its SVE vector length is {8 * vlBytes} bits, not 128"
         else s!"the processor lacks {feat}"
       verdict := s!"not run: {why}; {modelSays}"
     else if closedByModel then

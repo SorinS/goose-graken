@@ -535,3 +535,18 @@ X(bf16, bf16, "bfmmla v0.4s, v1.8h, v2.8h")
 X(bf16, bf16, "bfmlalb v0.4s, v1.8h, v2.8h")
 X(bf16, bf16, "bfcvt h0, s1")
 X(bf16, bf16, "bfcvtn v0.4h, v1.4s")
+
+/* SVE2.2's zeroing forms of the integer unary instructions, which the model decodes (its decoder
+ * leaves out only SVE2.2's zeroing floating point) and an Armv9.0 processor such as Graviton4's
+ * Neoverse V2 refuses (SIGILL). Written as .inst words, which every assembler takes; "sve2p2" is
+ * in no system's list here, so native.c never runs them, and the log says what the model makes of
+ * each. */
+F(sve2p2, sve2p2, ".inst 0x0486a420 // abs z0.s, p1/z, z1.s")
+F(sve2p2, sve2p2, ".inst 0x04c7a420 // neg z0.d, p1/z, z1.d")
+F(sve2p2, sve2p2, ".inst 0x0440a420 // sxtb z0.h, p1/z, z1.h")
+F(sve2p2, sve2p2, ".inst 0x048ea420 // not z0.s, p1/z, z1.s")
+F(sve2p2, sve2p2, ".inst 0x040aa420 // cnt z0.b, p1/z, z1.b")
+F(sve2p2, sve2p2, ".inst 0x05a4a420 // revb z0.s, p1/z, z1.s")
+F(sve2p2, sve2p2, ".inst 0x05e7a420 // rbit z0.d, p1/z, z1.d")
+F(sve2p2, sve2p2, ".inst 0x448aa420 // sqabs z0.s, p1/z, z1.s")
+F(sve2p2, sve2p2, ".inst 0x444ba420 // sqneg z0.h, p1/z, z1.h")
