@@ -346,12 +346,18 @@ come with it, unchanged; their links name files of DeepMind's repository that
 Graken does not have.
 
 DeepMind checked the model against Sail's Armv9.4-A model, Unicorn, LLVM and
-qemu, and audited it against Arm's ASL, but not against a processor.
-`Arm64Testing` is its tests that need nothing but Lean, which `lake build`
-runs: `decide +kernel` theorems that `decode`, the untrusted encoder
+qemu, and audited it against Arm's ASL, but not against a processor (Graken
+checks it against an Apple M1, below). `Arm64Testing` holds its tests that
+need nothing but Lean, which `lake build` runs: `decide +kernel` theorems
+that `decode`, the untrusted encoder
 `Arm64.encode` (`Arm64/Testing/Harness/Encode.lean`) and `execInstPure`
 agree with Arm's encodings and with known values (PMULL products, SHA and
 AES forms, AdvSIMD shifts and immediates, SVE, the privileged ISA).
+
+On an M1 (8 cores), the lift adds 232 jobs and 26 s to a clean `lake build`:
+645 jobs in 120 s, against 413 in 94 s without it (CPU time 602 s against
+457 s), with a peak of 2.7 GB. `IsaConformance` and `SystemISATest` take
+about 50 s each and finish the build.
 
 Left out, and why:
 
