@@ -5,7 +5,7 @@
 -- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3), movsx (0F BE, 0F BF), and the rows of the
 -- allowed list's other integer instructions: inc and dec of bytes (FE), the other operations of one operand of
 -- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), shld and shrd (0F A4, A5, AC,
--- AD), bsf (0F BC), nop (90), cld (FC) and std (FD).
+-- AD), bsf (0F BC), xchg of bytes and with rax (86, 90+r), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -25,7 +25,8 @@ as these instructions: which operation, which operands, how many bytes. It is wr
 and the opcode map of the Intel 64 manual (volume 2, chapter 2 and appendix A) and of the AMD64 manual (volume 3),
 and is meant to be read against them. It does not know the assembly text, the assembler or Kraken's parser: what it
 says of some bytes depends on these bytes alone. An instruction can have a second encoding that the table does not
-have (`push` of a 4-byte number, `xchg` with `rax`): those bytes are `none`. The program has none of them.
+have (`push` of a 4-byte number, `xchg` with `rax`): those bytes are `none`. The program has none of them. (Graken:
+the table now has `xchg` with `rax`.)
 
 What it covers: the opcode rows that occur in the program, and with them these families, also where a row of them does
 not occur:
@@ -42,7 +43,8 @@ which goose-goose's code uses, and those of the allowed list's other integer ins
 one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map leaves blank; the bit tests `bt`,
 `bts`, `btr` and `btc` of 16, 32 and 64 bits, by a register (`0F A3`, `AB`, `B3`, `BB`) or an immediate byte
 (`0F BA /4` to `/7`); `shld` and `shrd` by an immediate byte or `cl` (`0F A4`, `A5`, `AC`, `AD`); `bsf` (`0F BC`,
-beside Doppio's `bsr`); `nop` (`90`), `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+beside Doppio's `bsr`); `xchg` of bytes (`86`) and of a register with `ax`, `eax` or `rax` (`90+r`), and `nop`
+(`90` without REX.B); `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -252,6 +254,13 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   else if 0x58 ≤ op ∧ op < 0x60 then ok (.pop (.reg (reg p .W64 (op - 0x58 + p.b)))) bs
   -- 70+cc  jcc rel8
   else if 0x70 ≤ op ∧ op < 0x80 then (rel 1 bs).map fun (d, rest) => (.jcc (cond (op - 0x70)) d, rest)
+  -- (Graken) 90+r  xchg r, ax/eax/rax: 91 to 97, and 90 with REX.B (r8), the register of the opcode first, as Doppio's
+  -- 87 puts its r/m operand first. 90 without REX.B is nop: Intel's alias of nop also with REX.W, and not
+  -- `xchg eax, eax`, whose 32 bits would clear the upper half of rax (that is `87 C0`). `66 90` falls to Doppio's test
+  -- of 66 (llvm-mc reads nop, GNU objdump `xchg %ax,%ax`) and `F3 90`, pause, to its test of F3.
+  else if 0x90 ≤ op ∧ op < 0x98 then
+    if op = 0x90 ∧ p.b = 0 then ok (w := .W64) .nop bs
+    else ok (.xchg (.reg (reg p v (op - 0x90 + p.b))) (reg p v 0)) bs
   -- B8+r  mov r, Iv (an immediate of the full width: 8 bytes at 64 bits)
   else if 0xB8 ≤ op ∧ op < 0xC0 then
     (imm v.bytes v bs).bind fun (i, rest) => ok (.mov (.reg (reg p v (op - 0xB8 + p.b))) (.imm i)) rest
@@ -276,6 +285,8 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   -- 84  test Eb, Gb        85  test Ev, Gv
   | 0x84 => (modrm p bs).bind fun (r, m, rest) => ok (.test (rmAt p .W8 m) (.regOrMem (.reg (reg p .W8 r)))) rest
   | 0x85 => (modrm p bs).bind fun (r, m, rest) => ok (.test (rmAt p v m) (.regOrMem (.reg (reg p v r)))) rest
+  -- (Graken) 86  xchg Eb, Gb (the r/m operand first, as in 87)
+  | 0x86 => (modrm p bs).bind fun (r, m, rest) => ok (.xchg (rmAt p .W8 m) (reg p .W8 r)) rest
   -- 87  xchg Ev, Gv
   | 0x87 => (modrm p bs).bind fun (r, m, rest) => ok (.xchg (rmAt p v m) (reg p v r)) rest
   -- 88  mov Eb, Gb        89  mov Ev, Gv        8A  mov Gb, Eb        8B  mov Gv, Ev
@@ -288,10 +299,6 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       match m with
       | .mem a => ok (.lea (reg p v r) a) rest
       | .reg _ => none
-  -- (Graken) 90  nop, without REX.B: Intel's alias of nop also with REX.W, and not `xchg eax, eax`, whose 32 bits would
-  -- clear the upper half of rax (that is `87 C0`). `66 90` falls to Doppio's test of 66 (llvm-mc reads nop, GNU objdump
-  -- `xchg %ax,%ax`) and `F3 90`, pause, to its test of F3.
-  | 0x90 => if p.b = 0 then ok (w := .W64) .nop bs else none
   -- A8  test al, Ib        A9  test ax/eax/rax, Iz
   | 0xA8 => (imm 1 .W8 bs).bind fun (i, rest) => ok (.test (.reg (reg p .W8 0)) (.imm i)) rest
   | 0xA9 => (imm p.immBytes v bs).bind fun (i, rest) => ok (.test (.reg (reg p v 0)) (.imm i)) rest

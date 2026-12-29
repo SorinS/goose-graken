@@ -178,7 +178,9 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             (imul and idiv of one operand); the bit tests
                             bt, bts, btr and btc (0F A3, AB, B3, BB, BA);
                             shld and shrd (0F A4, A5, AC, AD); bsf (0F
-                            BC). Doppio's other rows are unchanged
+                            BC); xchg of bytes (86) and with rax (90+r, of
+                            which 90 without REX.B stays nop). Doppio's
+                            other rows are unchanged
 
 
 Graken's own files

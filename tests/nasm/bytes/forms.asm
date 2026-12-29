@@ -660,7 +660,7 @@ default rel
     btc rbx, 1
     btc qword [rdi+rsi*4+8], rax
     btc qword [rdi+rsi*4+8], 1
-    xchg bl, al
+    xchg bl, al    ; divergent: nasm puts the first register in ModRM.reg
     xchg byte [rdi+rsi*4+8], al
     xchg bx, ax
     xchg word [rdi+rsi*4+8], ax

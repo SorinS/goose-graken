@@ -6,7 +6,8 @@
 ; (F7 /5, /7); bt, bts, btr and btc at 16, 32 and 64 bits by a register (0F A3, AB, B3, BB) and by an
 ; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement;
 ; shld and shrd at 16, 32 and 64 bits by an immediate byte and by cl (0F A4, A5, AC, AD); bsf (0F BC)
-; beside tzcnt (F3 0F BC).
+; beside tzcnt (F3 0F BC); xchg of bytes (86) and of a register with ax, eax or rax (90+r), and the
+; forms nasm writes in the other order (divergent).
 bits 64
 default rel
 L:
@@ -209,3 +210,25 @@ bsf:
     bsf rbp, qword [rel L]
     tzcnt eax, ebx
     tzcnt rax, qword [rdi]
+xchg:
+    xchg byte [rdi], al
+    xchg al, byte [rdi]
+    xchg byte [rel L], r9b
+    xchg ah, byte [rsi]
+    xchg spl, byte [rbx+8]
+    xchg byte [r12+r13*2], dl
+    xchg al, bl               ; divergent: nasm puts the first register in ModRM.reg, xchg bl, al
+    xchg r10b, dil            ; divergent: nasm puts the first register in ModRM.reg, xchg dil, r10b
+    xchg bx, ax
+    xchg r8w, ax
+    xchg ebx, eax
+    xchg ecx, eax
+    xchg r8d, eax
+    xchg r15d, eax
+    xchg rbx, rax
+    xchg rsp, rax
+    xchg r8, rax
+    xchg r12, rax
+    xchg eax, ebx             ; divergent: nasm writes 93, xchg ebx, eax (the register of the opcode first)
+    xchg rax, r15             ; divergent: nasm writes 49 97, xchg r15, rax
+    xchg eax, eax

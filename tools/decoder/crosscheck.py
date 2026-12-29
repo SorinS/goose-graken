@@ -52,13 +52,14 @@ PREFIXES = [[], [0x66], [0x40], [0x41], [0x42], [0x44], [0x48], [0x49], [0x4C], 
 # every REX byte, for the rows without ModRM (their bits but W and B name nothing there)
 REXES = [[b] for b in range(0x40, 0x50)]
 ROWS.update({
-    "FE": row([0xFE]), "90": row([0x90], modrm=False, more=REXES), "FC": row([0xFC], modrm=False, more=REXES),
+    "FE": row([0xFE]), "90+r": row([0x90], modrm=False, plus_r=True, more=REXES), "FC": row([0xFC], modrm=False, more=REXES),
     "FD": row([0xFD], modrm=False, more=REXES),
     "F6": row([0xF6], {0: 1}), "F7": row([0xF7], {0: "z"}),
     "0FA3": row([0x0F, 0xA3]), "0FAB": row([0x0F, 0xAB]), "0FB3": row([0x0F, 0xB3]), "0FBB": row([0x0F, 0xBB]),
     "0FBA": row([0x0F, 0xBA], 1),
     "0FA4": row([0x0F, 0xA4], 1), "0FA5": row([0x0F, 0xA5]), "0FAC": row([0x0F, 0xAC], 1), "0FAD": row([0x0F, 0xAD]),
     "0FBC": row([0x0F, 0xBC], more=[[0x66, 0xF3], [0xF3, 0x66], [0xF3, 0x48]]),
+    "86": row([0x86]), "87": row([0x87]),
 })
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
@@ -281,7 +282,7 @@ def reason(row, bs, npre, llvm, gnu):
     pre, after = bs[:npre], bs[npre + len(spec["op"]):]
     k = after[0] >> 3 & 7 if spec["modrm"] else None
     mod = after[0] >> 6 if spec["modrm"] else None
-    if row == "90" and 0xF3 in pre:
+    if row == "90+r" and 0xF3 in pre and bs[npre] == 0x90:
         return "F3 90: pause"
     if row == "0FBC" and 0xF2 in pre:
         return "F2 0F BC (F3 0F BC is tzcnt)"
@@ -295,7 +296,7 @@ def reason(row, bs, npre, llvm, gnu):
         return "66 with REX.W (REX.W wins)"
     if row in ("F6", "F7") and k == 1:
         return "/1 of F6 and F7, blank in Intel's map (AMD's second test)"
-    if 0x66 in pre and row in ("C0", "D0", "D2", "FE", "F6"):
+    if 0x66 in pre and row in ("C0", "D0", "D2", "FE", "F6", "86"):
         return "66 before an operation on bytes"
     if 0x66 in pre and row == "0FBF":
         return "66 0F BF (movsx of a word to a word)"
@@ -307,9 +308,7 @@ def reason(row, bs, npre, llvm, gnu):
         return "FF /2, /4: call and jmp through r/m64, not in the table"
     if row == "FF" and k == 6 and 0x66 in pre:
         return "66 before push (16 bits)"
-    if row == "90" and any(0x40 <= b < 0x50 and b & 1 for b in pre):
-        return "90 with REX.B: xchg of r8 and rax, not in the table"
-    if row == "90" and 0x66 in pre:
+    if row == "90+r" and 0x66 in pre and bs[npre] == 0x90:
         return "66 90 (llvm-mc reads nop, objdump xchg %ax,%ax)"
     if row in ("FC", "FD") and 0x66 in pre:
         return "66 before cld or std"

@@ -53,8 +53,15 @@ def normOp {w : Width} (op : Operation w) : Operation w :=
   | .rorx d s i => .rorx d s (immMod 8 i)
   | op => op
 
+/-- An `xchg` of two registers in one order of its operands. Intel's tables list both orders for `86`, `87` and `90+r`,
+llvm-mc and GNU objdump print them in opposite orders, and they are one instruction: Kraken's `xchg` of two registers
+swaps them either way. (Here only: the byte test compares the reader's order with the decoder's.) -/
+def xchgOrder {w : Width} : Operation w → Operation w
+  | .xchg (.reg a) b => if reprStr b < reprStr a then .xchg (.reg b) a else .xchg (.reg a) b
+  | op => op
+
 def norm : Instr → Instr
-  | .regular aw w op => .regular aw w (normOp op)
+  | .regular aw w op => .regular aw w (xchgOrder (normOp op))
   | i => i
 
 /-- A disassembler's reading as one instruction of Kraken's syntax, if Kraken's parser reads it as one. -/

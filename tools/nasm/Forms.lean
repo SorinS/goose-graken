@@ -7,7 +7,9 @@ meta import GrakenTests.Nasm.Support
 Writes `tests/nasm/bytes/forms.asm`: the NASM spelling (`nasmOfIntel` of Kraken's Intel printing) of one
 instance of every form of the allowed list in the states `allowed` and `meaning-not-stepped`, the lines
 the equivalence test reads. `tools/nasm/fixtures.py` runs it (`lake env lean tools/nasm/Forms.lean`)
-before it assembles the fixtures with nasm.
+before it assembles the fixtures with nasm. The instance of `xchgb r8,r8` is marked `divergent:` for the
+byte test: nasm writes it with its first register in ModRM.reg (`86 /r`), which the decoder reads as the
+second operand, as in `tests/nasm/bytes/divergent.asm`.
 -/
 
 open Lean Meta Kraken.X64 GrakenTests.Nasm
@@ -25,10 +27,12 @@ run_meta do
     unless st == "allowed" || st == "meaning-not-stepped" do continue
     let some att := instanceOf mn ops | continue
     let p ← Kraken.X64.Parser.Meta.parse att
+    let mark := if mn == "xchgb" && ops == "r8,r8" then "    ; divergent: nasm puts the first register in ModRM.reg"
+      else ""
     for d in p do
       if let .ok l := nasmOfIntel (toString d) then
         if l.startsWith "jrcxz" || l.startsWith "jecxz" || l.startsWith "loop" then near := near.push s!"    {l}"
-        else out := out.push s!"    {l}"
+        else out := out.push s!"    {l}{mark}"
   out := out ++ near
   out := out.push "L:"
   IO.FS.writeFile "tests/nasm/bytes/forms.asm" ("\n".intercalate out.toList ++ "\n")
