@@ -260,6 +260,18 @@ instruction line of the NASM files it writes, now those of `parity` 3a33676
 writes their bytes. At `-O0` nasm writes 44 of them with longer immediates,
 which the decoder reads as well.
 
+`tools/nasm/line_check.py` (with `NASM=path` and `GOOSE_ASM=path`; CI has
+neither) checks the assemblers' side of `%line`. Each file of
+`tests/nasm/line` and `tests/nasm/asmtext/line`, without its `%line` lines
+and under the same name, must assemble to the same bytes in each of
+`-f bin`, `-f elf64` and `-f win64` that the assembler takes it in. And with
+`-g -F dwarf`, nasm's two objects must have the same `.text` and `.rodata`,
+while only the one with `%line` lines names the files they give. With nasm
+3.02 and goose-asm 0.3.1, all 25 assemblies are the same; 5 more are refused
+both ways (nasm's `-f bin` takes no `global f:function`, its `-f win64` no
+`static t:data`). nasm's debug information names the Goose files, so a check
+of a binary's bytes against the proved program is unaffected by `%line`.
+
 The decoder is trusted, and nasm's bytes show only the encodings nasm picks, so
 the rows Graken adds among Doppio's (the shift and rotate group, `movsx` and
 the other integer rows), `lea`'s and Doppio's `87` and `FF` are checked against
