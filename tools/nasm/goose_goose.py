@@ -30,8 +30,9 @@ import textwrap
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 OUT = os.path.join(ROOT, "tests", "nasm", "bytes", "goose-goose.asm")
 
-# what is not an instruction in goose-goose's files
-NOT_INSTR = re.compile(r"^(;|$|section\b|global\b|extern\b|bits\b|default\b|[A-Za-z_.][A-Za-z0-9_.]*:$)")
+# what is not an instruction in goose-goose's files: its %line lines are not either (nasm's listing,
+# from which fixtures.py takes the bytes, would number the lines after one by its Goose line)
+NOT_INSTR = re.compile(r"^(;|$|section\b|global\b|extern\b|bits\b|default\b|(?i:%line)\b|[A-Za-z_.][A-Za-z0-9_.]*:$)")
 
 
 def big_stack():
