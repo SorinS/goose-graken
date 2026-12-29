@@ -46,7 +46,7 @@ files byte for byte, and NOTICE lists the files changed since.
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
 | `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; see below |
-| `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals; Graken's rows read the mandatory prefixes, the maps `0F 38` and `0F 3A` and VEX). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
+| `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals; Graken's rows read the mandatory prefixes, the maps `0F 38` and `0F 3A` and VEX, and the whole shift and rotate group and `movsx`, which two disassemblers check as well). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
 
 Kraken's executables: `krakenrunner_x64` and `krakenrunner_aarch64` run a
 program in Kraken's semantics and drive its fuzzers, and `att2intel` prints
@@ -199,7 +199,7 @@ local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
 | `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 190 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
 | `Verdicts` | for the 1,578 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (1,350 allowed, 228 refused) |
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
-| `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,255 forms of the allowed list and 141 lines of hand-written programs, with their data words; 270 lines use opcodes outside the decoder's table; the lines marked `divergent:` differ as the table above says |
+| `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,379 forms of the allowed list, 148 lines of hand-written programs with their data words, 179 lines of the shift and rotate group (`shifts.asm`), and the 638 distinct lines goose-goose emits for its tests (`goose-goose.asm`, at nasm's default `-Ox`), none of them outside the decoder's table; 146 lines of the forms use opcodes outside it (under Plans); the lines marked `divergent:` differ as the table above says |
 | `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 44 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
 
 CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
@@ -207,6 +207,32 @@ CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
 `tools/nasm/Forms.lean`), the bytes of every line of `tests/nasm/bytes` from
 nasm's listing, and nasm's verdict on every line of `tests/nasm/reject`. The
 files here come from nasm 3.02 (`tests/nasm/NASM-VERSION`).
+`tools/nasm/goose_goose.py GOOSE_GOOSE LABEL` writes `goose-goose.asm` from a
+goose-goose tree in which `make` has built stage 1: it runs stage 1 over the
+programs of goose-goose's `tests/b1` and `tests/bench` and keeps each distinct
+instruction line of the NASM files it writes, now those of `parity` 3a33676
+(18 programs, 878 functions, 3,227 lines, 638 distinct); `fixtures.py` then
+writes their bytes. At `-O0` nasm writes 44 of them with longer immediates,
+which the decoder reads as well.
+
+The decoder is trusted, and nasm's bytes show only the encodings nasm picks, so
+the rows Graken adds among Doppio's (the shift and rotate group, `movsx`) and
+`lea`'s are checked against two disassemblers as well:
+`tools/decoder/crosscheck.py` writes each row's opcode at every ModRM byte
+under 15 prefix sets (none, `66`, eight REX bytes, `66` with REX.B or REX.W,
+`F2`, `F3`, `67`), with SIB bytes, displacements and immediates where they go,
+has llvm-mc and GNU objdump disassemble each instruction, and
+`tools/decoder/CrossCheck.lean` requires the decoder's instruction to be what
+Kraken's AT&T parser reads in both disassemblers' text, and as long. With
+llvm-mc 23.1 and GNU objdump 2.47, of the 48,144 instructions of these nine
+rows, 29,143 are read alike by all three and none otherwise. The decoder
+refuses the other 19,001: 960 that both disassemblers refuse too (`lea` of a
+register), and the forms it leaves out, which the disassemblers read: `F2`,
+`F3` or `67` before the opcode; `66` with REX.W or before an operation on
+bytes, where the processor ignores it; `66 0F BF`, a word to a word, in
+neither manual's table; and `/6` of the shift group, blank in Intel's map
+(GNU objdump reads AMD's second `shl` there, llvm-mc refuses it). It needs
+both disassemblers, so CI does not run it.
 
 ## Vector and crypto instructions
 
@@ -262,7 +288,15 @@ EVEX and stay `meaning-not-stepped`.
 The NASM reader (N1) and the vector and crypto instructions (S1) are above.
 Next comes a check that a binary's bytes decode, by `Doppio.Bytes.decode`, to
 the program that was proved (A5); for NASM files it has to allow for the
-instructions nasm writes otherwise than the text says (the table above).
+instructions nasm writes otherwise than the text says (the table above). The
+decoder reads every line goose-goose emits for its tests. Of the allowed list's
+forms, 146 lines are outside its table: the bit tests `bt`, `bts`, `btr` and
+`btc` (48: `0F A3`, `0F AB`, `0F B3`, `0F BB`, `0F BA`), `shld` and `shrd`
+(24), the string instructions with and without `rep` (16), the forms of bytes
+and of one operand of `F6`, `F7` and `FE` (`inc`, `dec`, `not`, `neg`, `mul`,
+`imul`, `div`, `idiv`: 26), `bsf` (6), `xchg` of bytes and with `rax` (5),
+`push imm32` and `pop m64`, `mov r8, imm8`, `nop`, `cld`, `std`, `jrcxz`, and
+14 EVEX forms.
 
 Kraken's README is kept as `docs/kraken/README.md`, and `GUIDELINES.md` is
 its guide to the design of the semantics.
