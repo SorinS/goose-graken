@@ -7,7 +7,9 @@ public import Graken.Nasm.Instr
 
 A NASM text, line by line, to Kraken's `Program`: the directives Kraken's AT&T parser gives for the same
 program in AT&T syntax. A line is empty, a label (`name:`; nasm's label without a colon draws a warning
-and is refused), a directive, or an instruction, which may follow a label on the same line.
+and is refused), a directive, or an instruction, which may follow a label on the same line. A `%line`
+line (nasm's directive for the source line that the next lines come from, `Graken.Nasm.Lex`) is an
+empty line: it has no item, and the line numbers the reader gives are the file's own lines.
 
 | NASM | Kraken | AT&T |
 |---|---|---|
@@ -219,7 +221,8 @@ where
         | _ => throw "expected an instruction"
     | t :: _ => throw s!"unexpected '{t.show}' at the start of a line"
 
-/-- The items of a NASM text with their line numbers (from 1), or the first error, with its line. -/
+/-- The items of a NASM text with their line numbers, or the first error, with its line: the text's own
+lines, from 1, whatever its `%line` directives say. -/
 def readText (text : String) : Except String (Array (Nat × Item)) := do
   let mut st : State := {}
   let mut out : Array (Nat × Item) := #[]

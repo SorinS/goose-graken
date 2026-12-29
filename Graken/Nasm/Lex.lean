@@ -26,6 +26,31 @@ would read other instructions than the reader does. So `lexLine` refuses a line 
 nasm (and goose-asm) joins to the next line before removing comments, so that a comment's `\` takes the
 next line into the comment; and a line with a carriage return, a NUL or a ^Z, at each of which nasm 3.02
 ends a line (its `line_from_file`).
+
+## `%line`
+
+`%line N[+M] [file]` (nasm 3.02's manual, 5.14.1) tells nasm that this line is line `N` of `file` and
+that each line after it is `M` lines further on (1 if `+M` is not written), so the next line is line
+`N + M`. goose-goose writes `%line N+0 file.goose` before the instructions of Goose line `N`, which are
+then all line `N`, so that the debug information nasm and goose-asm write names the Goose source and
+line (nasm 3.02's DWARF line table, `-g -F dwarf`, does). nasm's preprocessor takes the directive before
+anything else on its line (after joining lines and removing the comment), and it writes nothing. So
+`lexLine` gives it no token, like a comment, and the reader reads the line as an empty one: no item, no
+Kraken directive. `asm_text_nasm`, which calls `lexLine` as well as `readLine` on each line, takes it the
+same way. Line numbers stay the file's own lines: `%line` changes only what nasm and goose-asm write in
+their messages, listings and debug information.
+
+The reader takes the directive as nasm does: after blanks, `%line` in any case, a blank, `N` in decimal
+digits, optionally `+M` right after it, `M` in decimal digits, and optionally blanks and a file name,
+either quoted with `'` or `"` (nasm's quotes, without escapes), or unquoted: the rest of the line, its
+words joined by one blank, as nasm joins its tokens. `lineDirective?` gives the directive. Refused, with a
+message, is what nasm refuses (`%line`, `%line x`, `%line 5+`, `%line5`, ...) and what nasm takes but
+whose meaning would be a guess: `N` or `M` spelled otherwise than in decimal digits (`0x10`, `10h`,
+`1_000`) or not below `2 ^ 31` (nasm keeps them in a 32-bit `int`), a negative increment `N-M`, an empty
+or unclosed quoted name or anything after one (nasm ignores it, as it ignores gcc's flags there), an
+unquoted name beginning with `+` or `-` (nasm takes `%line 5 +1` as the file `+1`) or holding a quote, a
+backquote or `%` (nasm reads a string or the preprocessor there), a character outside printable ASCII,
+and cpp's form `# N "file"`, which nasm also takes.
 -/
 
 @[expose] public section
@@ -148,7 +173,7 @@ where
         let two := String.ofList (cs.take 2)
         if twoCharSyms.contains two then go (cs.drop 2) (.sym two :: acc)
         else if oneCharSyms.contains c then go rest (.sym (String.singleton c) :: acc)
-        else if c == '%' then throw "'%' (the preprocessor, and nasm's % and %% operators) is not supported"
+        else if c == '%' then throw "'%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported"
         else if c == '?' then throw "'?' is not supported (Kraken's labels are [A-Za-z_.][A-Za-z0-9_.]*)"
         else if c.toNat > 127 || c.toNat < 32 then throw "only printable ASCII is allowed"
         else throw s!"unexpected character '{c}'"
@@ -162,10 +187,91 @@ def checkOneLine (cs : List Char) : Except String Unit := do
   if cs.getLast? == some '\\' then
     throw "the line ends in '\\', which joins the next line to it in nasm, even to a comment: the reader reads one line at a time"
 
-/-- The tokens of a line of NASM text, its comment removed. -/
+/-- nasm's `%line N[+M] [file]`: this line is line `line` of `file`, and each line after it is `inc`
+lines further on (the next line is line `line + inc`). -/
+structure LineDirective where
+  line : Nat
+  inc : Nat := 1
+  file : Option String := none
+  deriving Repr, BEq, DecidableEq, Inhabited
+
+def isBlank (c : Char) : Bool := c == ' ' || c == '\t'
+
+/-- The words of a text, as nasm's preprocessor joins its tokens back: with one blank between two. -/
+def blankWords (cs : List Char) : List String :=
+  let (cur, acc) := cs.foldr (init := (([] : List Char), ([] : List String))) fun c (cur, acc) =>
+    if isBlank c then ([], if cur.isEmpty then acc else String.ofList cur :: acc) else (c :: cur, acc)
+  if cur.isEmpty then acc else String.ofList cur :: acc
+
+/-- A number of `%line`, in decimal digits: below `2 ^ 31`, which nasm reads as written (it keeps line
+numbers in a 32-bit `int`). -/
+def lineNumber (what : String) (ds : List Char) : Except String Nat := do
+  let v := ds.foldl (fun acc c => acc * 10 + (c.toNat - '0'.toNat)) 0
+  unless v < 2 ^ 31 do
+    throw s!"the {what} {String.ofList ds} of '%line' is not below 2^31 (nasm keeps it in a 32-bit int)"
+  return v
+
+/-- The file name of a `%line`, from its first character to the end of the line. -/
+def lineFile (cs : List Char) : Except String (Option String) := do
+  match cs with
+  | [] => return none
+  | q :: body =>
+    if q == '\'' || q == '"' then
+      let name := body.takeWhile (· != q)
+      if name.length == body.length then
+        throw s!"the file name {q}{String.ofList name} of '%line' is not closed"
+      unless (body.drop (name.length + 1)).all isBlank do
+        throw "nothing may follow the quoted file name of '%line' (nasm ignores it, as it ignores gcc's flags there)"
+      if name.isEmpty then throw "the file name of '%line' is empty"
+      return some (String.ofList name)
+    let name := " ".intercalate (blankWords cs)
+    if q == '`' then throw "backquoted strings are not supported: quote the file name of '%line' with ' or \""
+    if q == '+' || q == '-' then
+      throw s!"nasm takes '{name}' as the file name of '%line': write the increment right after the line number (%line N+M), or quote a name that begins with '{q}'"
+    if cs.any (fun c => c == '\'' || c == '"' || c == '`' || c == '%') then
+      throw s!"the unquoted file name {name} of '%line' holds a quote, a backquote or '%', where nasm reads a string or the preprocessor: quote the name with ' or \""
+    return some name
+
+/-- The rest of a `%line` line after the word `%line`: ` N[+M] [file]`. -/
+def lineArgs (cs : List Char) : Except String LineDirective := do
+  let usage := "%line N[+M] [file], with N and M in decimal"
+  if cs.any (fun c => !(isBlank c || (32 ≤ c.toNat && c.toNat < 127))) then
+    throw "only printable ASCII in a '%line' line"
+  let s := cs.dropWhile isBlank
+  let n := s.takeWhile Char.isDigit
+  if n.isEmpty then throw s!"'%line' takes a line number: {usage}"
+  let line ← lineNumber "line number" n
+  let (inc, rest) ← match s.drop n.length with
+    | '+' :: t => do
+      let m := t.takeWhile Char.isDigit
+      if m.isEmpty then throw "'%line N+M': M is a decimal number right after '+'"
+      pure ((← lineNumber "increment" m), t.drop m.length)
+    | '-' :: _ => throw s!"'%line N-M', a negative increment, is not supported (nasm takes it): {usage}"
+    | r => pure (1, r)
+  match rest with
+  | [] => return { line, inc }
+  | c :: _ =>
+    unless isBlank c do
+      throw s!"'%line {String.ofList (s.takeWhile (!isBlank ·))}': N and M are written in decimal digits, and a blank stands before the file name"
+    return { line, inc, file := ← lineFile (rest.dropWhile isBlank) }
+
+/-- Whether a line without its comment is a `%line` directive: `none` if it does not begin with the word
+`%line` (in any case, after blanks), else the directive or why the reader refuses it. -/
+def lineDirective? (cs : List Char) : Option (Except String LineDirective) :=
+  match cs.dropWhile isBlank with
+  | '%' :: rest =>
+    let w := rest.takeWhile isIdentChar
+    if w.map Char.toLower == ['l', 'i', 'n', 'e'] then some (lineArgs (rest.drop w.length)) else none
+  | _ => none
+
+/-- The tokens of a line of NASM text, its comment removed; none for a `%line` directive, which nasm's
+preprocessor takes before anything else on the line and which writes nothing. -/
 def lexLine (line : String) : Except String (List Tok) := do
   let cs := line.toList
   checkOneLine cs
-  tokenize (stripComment cs)
+  let body := stripComment cs
+  match lineDirective? body with
+  | some d => do let _ ← d; return []
+  | none => tokenize body
 
 end Graken.Nasm

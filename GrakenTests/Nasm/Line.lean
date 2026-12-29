@@ -68,4 +68,45 @@ run_meta do
       else if c == '\x1a' then '␚' else c)
   logInfo m!"{"\n".intercalate (physical.map fun (t, nasm) => s!"{shown t}\n  nasm: {nasm}\n  reader: {verdict t}")}"
 
+/-! ## `%line`
+
+The forms of `%line N[+M] [file]` the reader takes, each with what it reads: the line number, the
+increment (1 unless `+M` is written) and the file name. Given each form and two instructions after it,
+nasm 3.02 writes a DWARF line table (`-g -F dwarf`) that names this file (the `.asm` file's own if none)
+and puts the instructions at lines `N + M` and `N + 2M`. To the reader each is an empty line. -/
+
+def forms : List (String × LineDirective) := [
+  ("%line 5", { line := 5 }),
+  ("%line 5+0 qr_step.goose", { line := 5, inc := 0, file := some "qr_step.goose" }),
+  ("%line 12+1 src/goose/qr_step.goose", { line := 12, inc := 1, file := some "src/goose/qr_step.goose" }),
+  ("%LINE 7+2 \"a b.goose\"", { line := 7, inc := 2, file := some "a b.goose" }),
+  ("  %Line 8 'q;x.goose' ; a comment", { line := 8, file := some "q;x.goose" }),
+  ("\t%line\t9+0\tC:\\src\\f.goose", { line := 9, inc := 0, file := some "C:\\src\\f.goose" }),
+  ("%line 007+010 dir/sub  dir/f.goose  ; blanks", { line := 7, inc := 10, file := some "dir/sub dir/f.goose" }),
+  ("%line 0", { line := 0 }),
+  ("%line 2147483647+0 1.goose", { line := 2147483647, inc := 0, file := some "1.goose" })]
+
+/-- The `%line` directive the reader takes from a line, if it takes one. -/
+def directiveOf (l : String) : Option LineDirective :=
+  match lineDirective? (stripComment l.toList) with
+  | some (.ok d) => some d
+  | _ => none
+
+#guard forms.all fun (l, d) => directiveOf l == some d
+#guard forms.all fun (l, _) => match lexLine l with | .ok [] => true | _ => false
+#guard forms.all fun (l, _) => match parseProgram ("bits 64\n" ++ l ++ "\nret") with | .ok [_] => true | _ => false
+
+/-! The reader's line numbers are the text's own lines, whatever `%line` says: in `readText`, and in its
+errors. -/
+
+#guard match readText "bits 64\n%line 100+0 qr_step.goose\nret\n%line 200+0 qr_step.goose\nret" with
+  | .ok items => items.map (·.1) == #[1, 3, 5]
+  | .error _ => false
+
+/--
+info: line 4: the operation size of 'inc' is not specified: write byte, word, dword or qword on the memory operand
+-/
+#guard_msgs in
+run_meta logInfo (verdict "bits 64\n%line 100+0 qr_step.goose\n%line 200+0 qr_step.goose\ninc [rax]\nret")
+
 end GrakenTests.Nasm.LineTest

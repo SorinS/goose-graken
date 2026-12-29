@@ -129,6 +129,23 @@ function over strings, run at elaboration time by `asm_text_nasm`.
 | `name:`, and a local label `.x`, which is `f.x` after `f:` as in nasm's symbol table | `Directive.label` |
 | `db`/`dw`/`dd`/`dq`, one directive per value; `align n` and `align n, db b` | `Directive.word 1/2/4/8`; `Directive.align n (some 0x90)`, `(some b)` |
 | `section`, `global`, `extern`, `static`, `bits 64`, `default rel`/`abs` | no directive (AsmRead's conventions use them) |
+| `%line N[+M] [file]`, nasm's source-line directive | nothing: an empty line (below) |
+
+goose-goose writes `%line N+0 file.goose` before the instructions of Goose
+line `N`, so that nasm and goose-asm's `-g` write debug information that
+points at the Goose source: `%line N+M` makes its own line line `N` of the
+file, and each line after it `M` further on (nasm 3.02's DWARF line table
+puts the instructions at line `N`). nasm takes the directive before anything
+else on its line and writes nothing for it, and the reader takes it as an
+empty line: no item, no directive, and no instruction's term changes
+(`Graken.Nasm.Lex`). It reads nasm's syntax: blanks, `%line` in any case, a
+blank, `N` in decimal digits, optionally `+M` right after it (`M` in decimal
+digits), and optionally blanks and a file name, quoted with `'` or `"`, or
+unquoted, the rest of the line (its words joined by one blank, as nasm joins
+them). The line numbers the reader gives, in `readText`, in its errors and in
+`asm_text_nasm`'s errors and `NAME.lines`, stay the file's own lines: `%line`
+changes only the lines nasm and goose-asm write in their messages, listings
+and debug information.
 
 Every `Operation` and `AvxOperation` of Kraken's syntax is read, with nasm's
 aliases (`jz`, `cmovnae`, `setpe`, `sal`, `loopz`, `movsxd`, `vmovdqu64`, ...).
@@ -157,7 +174,15 @@ nasm 3.02 assembles but whose meaning would be a guess:
   joins to the next line before it removes comments (so a comment's `\`
   takes the next line into the comment), and one with a carriage return, a
   NUL or a ^Z, at each of which nasm ends a line; the reader's lines are the
-  text between line feeds.
+  text between line feeds;
+- a `%line` that nasm refuses, and one it takes whose meaning would be a
+  guess: `N` or `M` in another spelling than decimal digits (`0x10`, `10h`,
+  `1_000`) or not below 2^31 (nasm keeps them in a 32-bit `int`), `N-M` (a
+  negative increment), an empty or unclosed quoted file name or anything
+  after one (nasm ignores it, as it ignores gcc's flags there), an unquoted
+  name that begins with `+` or `-` (nasm takes `%line 5 +1` as the file `+1`)
+  or holds a quote, a backquote or `%` (where nasm reads a string or the
+  preprocessor), anything but printable ASCII, and cpp's `# N "file"`.
 
 Where nasm writes another instruction than the text says, the reader gives
 what the text says, as Kraken's parser does for AT&T text. The effect is the
@@ -218,7 +243,7 @@ local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins' |
 | `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,510 forms of the allowed list, 153 lines of hand-written programs with their data words, 179 lines of the shift and rotate group (`shifts.asm`), 297 lines of the other integer rows Graken added (`integer.asm`), and the 638 distinct lines goose-goose emits for its tests (`goose-goose.asm`, at nasm's default `-Ox`), none of them outside the decoder's table; 14 lines of the forms, EVEX, are outside it (under Plans); the lines marked `divergent:` differ as the table above says |
 | `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, and the 44 of `reader-refuses.asm` that nasm assembles, each message beside nasm's |
-| `Line` | the reader refuses the lines nasm does not read as one: a line ending in `\`, even in a comment, and a carriage return, NUL or ^Z, each beside the bytes nasm writes for it |
+| `Line` | the reader refuses the lines nasm does not read as one: a line ending in `\`, even in a comment, and a carriage return, NUL or ^Z, each beside the bytes nasm writes for it; it reads the line number, increment and file name of nine forms of `%line` as nasm 3.02's DWARF line table has them, each an empty line; its line numbers and errors after `%line` lines are the text's own lines |
 
 CI has no nasm, so its results are checked in: `tools/nasm/fixtures.py` (with
 `NASM=path` for another nasm) regenerates `tests/nasm/bytes/forms.asm` (by
