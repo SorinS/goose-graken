@@ -223,9 +223,10 @@ under 15 prefix sets (none, `66`, eight REX bytes, `66` with REX.B or REX.W,
 `F2`, `F3`, `67`), with SIB bytes, displacements and immediates where they go,
 has llvm-mc and GNU objdump disassemble each instruction, and
 `tools/decoder/CrossCheck.lean` requires the decoder's instruction to be what
-Kraken's AT&T parser reads in both disassemblers' text, and as long. With
-llvm-mc 23.1 and GNU objdump 2.47, of the 48,144 instructions of these nine
-rows, 29,143 are read alike by all three and none otherwise. The decoder
+Kraken's AT&T parser reads in both disassemblers' text, and as long (a text
+the parser cannot read is listed apart, to be checked by hand). With llvm-mc
+23.1 and GNU objdump 2.47, of the 48,144 instructions of these nine rows,
+29,143 are read alike by all three, none otherwise and none apart. The decoder
 refuses the other 19,001: 960 that both disassemblers refuse too (`lea` of a
 register), and the forms it leaves out, which the disassemblers read: `F2`,
 `F3` or `67` before the opcode; `66` with REX.W or before an operation on

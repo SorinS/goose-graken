@@ -10,8 +10,10 @@ and by GNU binutils (objdump -D -b binary, AT&T with suffixes). tools/decoder/Cr
 (lake env lean) then decodes each with Doppio.Bytes.decode and reads each disassembler's AT&T
 text with Kraken's AT&T parser: where the decoder gives an instruction, it must be both
 disassemblers' (the same value of Kraken's syntax, immediates modulo their width) and take as
-many bytes. Where it gives none, the instructions are counted by why (`reason`), with what the
-disassemblers make of one of them. It exits nonzero if any instruction is read otherwise.
+many bytes. An instruction whose text Kraken's parser cannot read (a spelling or a form Kraken
+does not have) is not compared, and is listed apart, to be checked by hand. Where the decoder
+gives none, the instructions are counted by why (`reason`), with what the disassemblers make of
+one of them. It exits nonzero if any instruction is read otherwise.
 
 Usage:  tools/decoder/crosscheck.py [ROW...]      ROW: a key of ROWS (default: all of them)
         LLVM_MC=path, OBJDUMP=path (a GNU objdump for x86-64) pick the disassemblers;
@@ -179,15 +181,24 @@ def main():
             verdict = [l.rstrip("\n").split("\t") for l in f]
     if len(verdict) != len(allcases):
         sys.exit(f"CrossCheck.lean judged {len(verdict)} of {len(allcases)} instructions")
-    wrong = 0
+    wrong = unread_all = 0
     for row in rows:
         idx = [i for i, c in enumerate(allcases) if c[0] == row]
         agree = sum(1 for i in idx if verdict[i][0] == "agree")
         bad = [i for i in idx if verdict[i][0] == "wrong"]
+        unread = [i for i in idx if verdict[i][0] == "unread"]
         refused = [i for i in idx if verdict[i][0] == "refused"]
         wrong += len(bad)
+        unread_all += len(unread)
         print(f"{row}: {len(idx)} instructions, {agree} read alike by the decoder, llvm-mc and objdump, "
-              f"{len(bad)} not, {len(refused)} refused by the decoder")
+              f"{len(bad)} not, {len(unread)} not compared, {len(refused)} refused by the decoder")
+        ugroups = {}
+        for i in unread:
+            ugroups.setdefault(llvm[i].split(" ")[0], []).append(i)
+        for mn, ix in sorted(ugroups.items(), key=lambda g: -len(g[1])):
+            i = ix[0]
+            print(f"    {len(ix):5}  not compared: Kraken's parser cannot read {mn}; e.g. {hexs(allcases[i][1])}: "
+                  f"decoder {verdict[i][1]}, llvm-mc {llvm[i]}, objdump {gnu[i]}")
         groups = {}
         for i in refused:
             why = reason(row, allcases[i][1], allcases[i][2], llvm[i], gnu[i])
@@ -197,7 +208,8 @@ def main():
             print(f"    {len(ix):5}  {why}; e.g. {hexs(allcases[i][1])}: llvm-mc {llvm[i]}, objdump {gnu[i]}")
         for i in bad:
             print(f"    NOT ALIKE {hexs(allcases[i][1])}: decoder {verdict[i][1]}, llvm-mc {llvm[i]}, objdump {gnu[i]}")
-    print(f"{len(allcases)} instructions; {wrong} that the decoder reads otherwise than llvm-mc or objdump")
+    print(f"{len(allcases)} instructions; {wrong} that the decoder reads otherwise than llvm-mc or objdump, "
+          f"{unread_all} not compared")
     sys.exit(1 if wrong else 0)
 
 

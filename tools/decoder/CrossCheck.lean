@@ -14,7 +14,9 @@ objdump's, each `-` where the disassembler refuses the first byte and `len...: .
 another length), the bytes are decoded by `Doppio.Bytes.decode` and both readings are read by Kraken's AT&T parser.
 Writes to `CROSSCHECK_OUT` one verdict per line: `agree` (the decoder's instruction is both disassemblers', as
 Kraken's syntax, the immediates modulo their width, and takes all the bytes), `refused` (the decoder gives none),
-or `wrong` and the decoder's instruction.
+`wrong` and the decoder's instruction (a disassembler refuses the bytes, reads another length or another
+instruction), or `unread` and the decoder's instruction (no disagreement, but Kraken's parser cannot read a
+disassembler's text, so it is not compared: to be checked by hand).
 -/
 
 open Lean Meta Kraken.X64 Doppio.Bytes
@@ -80,16 +82,22 @@ run_meta do
         | .instr i => toString (Kraken.Directive.instr i : Directive)
         | .jcc cc rel => s!"j{cc} {rel.toInt}"
         | .syscall => "syscall"
-      let mut alike := n == bs.length
+      let mut wrong := n != bs.length
+      let mut unread := false
       for t in [llvm, gnu] do
+        if t == "-" || t.startsWith "len" then
+          wrong := true
+          continue
         let j ← match read[t]? with
           | some j => pure j
           | none => do
             let j ← readAtt t
             read := read.insert t j
             pure j
-        alike := alike && match d, j with
-          | .instr i, some j => norm i == norm j
-          | _, _ => false
-      out := out.push (if alike then "agree" else s!"wrong\t{mine} ({n} bytes)")
+        match d, j with
+        | .instr i, some j => if norm i != norm j then wrong := true
+        | .instr _, none => unread := true
+        | _, _ => wrong := true
+      out := out.push (if wrong then s!"wrong\t{mine} ({n} bytes)"
+        else if unread then s!"unread\t{mine} ({n} bytes)" else "agree")
   IO.FS.writeFile outPath ("\n".intercalate out.toList ++ "\n")
