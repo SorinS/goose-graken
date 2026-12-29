@@ -50,8 +50,9 @@ beside Doppio's `bsr`); `xchg` of bytes (`86`) and of a register with `ax`, `eax
 byte register (`B0+r`), `call` and `jmp` through r/m64 (`FF /2`, `/4`); `cld` (`FC`), `std` (`FD`) and `jrcxz`
 (`E3`, read as `Decoded.jrcxz`, as a conditional jump is read as `Decoded.jcc`). They read the prefixes as Doppio's
 do, but for the string moves and stores, `movs` and `stos` once or with `rep` (`A4`, `A5`, `AA`, `AB`), which read
-`F3` themselves (`rowString`). `tools/decoder/crosscheck.py` checks them, and `lea`
-(`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
+`F3` themselves (`rowString`). `tools/decoder/crosscheck.py` checks them, and `lea` (`8D`) and Doppio's `87` and
+`FF`, against two disassemblers, llvm-mc and GNU objdump: at every ModRM byte under 15 prefix sets, and the rows
+without ModRM after every REX byte as well.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
 opcode maps `0F 38` and `0F 3A`, and VEX (`C4` and two bytes, `C5` and one), for the SSE2 to SSE4.2 integer
