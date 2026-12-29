@@ -6,11 +6,14 @@ over it (X86WP), Doppio's reader of pinned assembly files (AsmRead), and
 Doppio's x86-64 byte decoder and SHA-256, with a reader of NASM-syntax
 assembly of Graken's own beside AsmRead's AT&T one, and the vector and crypto
 instructions that crypto code uses (AES-NI, PCLMULQDQ, SHA, GFNI, the SSE and
-AVX2 integer operations, BMI, ADX, CRC32) in every layer. It is an independent fork of
+AVX2 integer operations, BMI, ADX, CRC32) in every layer. Beside it, for the
+AArch64 backend and proved NEON crypto kernels to come, it holds DeepMind's
+AArch64 model and its `bv_kernel` tactic. It is an independent fork of
 [Kraken](https://github.com/AeneasVerif/kraken), with those parts of
-[Doppio](https://github.com/leanprover/doppio), copied with attribution
-(NOTICE). It does not track either project, and is not affiliated with or
-endorsed by either.
+[Doppio](https://github.com/leanprover/doppio) and of DeepMind's
+[code-verification](https://github.com/google-deepmind/code-verification),
+copied with attribution (NOTICE). It does not track any of these projects,
+and is not affiliated with or endorsed by any of them.
 
 goose-goose emits x86-64 assembly, hiss translates the same Goose source to
 Lean, and goose-lean's `asm/` proves that the emitted files meet hiss's
@@ -24,6 +27,7 @@ readers live.
 |---|---|---|---|
 | Kraken, github.com/AeneasVerif/kraken | `f354d1e3` (2026-12-22) | all of it, at its paths | MIT, `LICENSES/Kraken-LICENSE` |
 | Doppio, github.com/leanprover/doppio | `519cff1` (2026-12-24) | `X86WP/`, `AsmRead/`, three `ConLecheStatement` modules, `Doppio/Bytes/Decode.lean`, `Sha256.lean` and `Sha256Fast.lean`, `tools/asmread/allowed-instructions.tsv`, at their paths | Apache 2.0, `LICENSES/Doppio-LICENSE` |
+| DeepMind code-verification, github.com/google-deepmind/code-verification | `af5086ea` (2026-12-19, engine v0.90.4) | from `arm64-semantics/`: `AsmCore/`, `Arm64/Trusted/` and their roots, three instruction test modules and their harness, `ProofLib/BV/KernelSat.lean`, at their paths | Apache 2.0, `LICENSES/DeepMind-code-verification-LICENSE` |
 
 Kraken f354d1e3 is the commit Doppio builds X86WP against. Kraken's later
 commits move its memory model to bytes (`Mem.loadBytes`, `BitVec.ofBytes`),
@@ -31,10 +35,12 @@ which X86WP's `Operand.lean` does not build with; Graken starts from
 f354d1e3.
 
 Every Lean module keeps its name (`Kraken.*`, `X86WP.*`, `AsmRead.*`,
-`ConLecheStatement.*`, `Doppio.Bytes.*`), so a project that used Kraken and
-a copy of X86WP moves to Graken without changing an import. The first
-commit is Kraken's tree as it was at f354d1e3, the second adds Doppio's
-files byte for byte, and NOTICE lists the files changed since.
+`ConLecheStatement.*`, `Doppio.Bytes.*`, `AsmCore.*`, `Arm64.*`,
+`ProofLib.BV.KernelSat`), so a project that used Kraken and a copy of X86WP
+moves to Graken without changing an import. The first commit is Kraken's
+tree as it was at f354d1e3, the second adds Doppio's files byte for byte,
+7a2f378 adds DeepMind's the same way, and NOTICE lists the files changed
+since.
 
 ## What's in it
 
@@ -46,6 +52,9 @@ files byte for byte, and NOTICE lists the files changed since.
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
 | `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; see below |
+| `AsmCore`, `Arm64` (`AsmCore.*`, `Arm64`, `Arm64.Trusted.*`) | DeepMind's AArch64 model, the base its proofs trust: decoder, machine state, evaluation and step relation, Linux layers; see below |
+| `Arm64Testing` | DeepMind's instruction tests (`Arm64.Testing.Conformance.*`, `Arm64.Testing.SystemISATest`) and the harness they use |
+| `KernelSat` (`ProofLib.BV.KernelSat`) | DeepMind's `bv_kernel` tactic; see below |
 | `Doppio` (`Doppio.Bytes.*`) | `Decode`: `decode` reads one x86-64 instruction from bytes into Kraken's syntax, with its length (trusted: written from the Intel and AMD manuals; Graken's rows read the mandatory prefixes, the maps `0F 38` and `0F 3A` and VEX, and the whole shift and rotate group and `movsx`, which two disassemblers check as well). `Sha256`: SHA-256 as a function Lean's kernel computes, with its test vectors. `Sha256Fast`: a check the kernel runs on a 3 MB file in about a second, proved to agree with `Sha256` |
 
 Kraken's executables: `krakenrunner_x64` and `krakenrunner_aarch64` run a
@@ -73,8 +82,9 @@ rev = "<commit>"
 
 `lake build` runs Kraken's Lean tests: the `*Tests` modules under `Kraken/`
 (semantics, tactics, parsers, and printers, which must round-trip every
-program of the hardware corpus), `Kraken/BugRepros/` and the examples; and
-Graken's own, `GrakenTests` (the NASM reader's, below).
+program of the hardware corpus), `Kraken/BugRepros/` and the examples;
+DeepMind's instruction tests (`Arm64Testing`, below); and Graken's own,
+`GrakenTests` (the NASM reader's, below).
 Kraken's differential tests check its semantics against a processor, Intel
 SDE and QEMU. They need Linux, and the x86-64 ones an x86-64 machine; see
 `Kraken/X64/Test/README.md` and `Kraken/AArch64/Test/README.md`:
@@ -302,9 +312,78 @@ and of one operand of `F6`, `F7` and `FE` (`inc`, `dec`, `not`, `neg`, `mul`,
 Kraken's README is kept as `docs/kraken/README.md`, and `GUIDELINES.md` is
 its guide to the design of the semantics.
 
+## DeepMind's AArch64 model
+
+From DeepMind's [code-verification](https://github.com/google-deepmind/code-verification)
+at `af5086ea` (2026-12-19, the repository's tag v0.5.0, its engine
+`arm64-semantics` at v0.90.4): the AArch64 semantics that DeepMind's
+machine-code proofs of libsignal stand on ("AlphaProof Code: Verifying
+Signal's Security at the Machine-Code Level"), its instruction tests, and its
+bit-vector tactic `bv_kernel`. It is here for when Goose has an AArch64
+backend and proved NEON crypto kernels: nothing in Graken uses it yet, and a
+project that requires graken builds it only if it imports it. The files are
+DeepMind's, unchanged, under their own names; Lean 4.37.1 builds them as
+they are (DeepMind's toolchain is v4.36.0).
+
+| Module | What |
+|---|---|
+| `Arm64.Trusted.ISA.Syntax` | `Instr`, one constructor per instruction class (105, `sve` among them) |
+| `Arm64.Trusted.ISA.Decode` | `decode : BitVec 32 → Option Instr`, written from Arm's A64 specification (XML and ASL) |
+| `Arm64.Trusted.ISA.State` | `CpuState OsExt VmExt`: X0–X30, SP, PC, NZCV, V0–V31 (128 bits), FPSR, TPIDR_EL0, DIT, SVE state, byte memory with per-byte permissions; `CpuState Unit Unit` needs no OS |
+| `Arm64.Trusted.ISA.Eval` | `execInstPure : Instr → CpuState → CpuState`: base A64, LSE atomics, CRC32, integer NEON (all lane widths, TBL/TBX, permutes, saturating forms that set FPSR.QC), scalar IEEE binary32/64 under FPCR = 0, AES, SHA-1, SHA-256, SHA-512, SHA-3 (EOR3, BCAX, RAX1, XAR), PMULL/PMULL2 (8H and 1Q); SVE/SVE2 in `SveEval*`. What it does not model fails closed (`.Exception`) |
+| `Arm64.Trusted.ISA.Semantics` | `Step`, `Steps`, `StepReaches`: fetch 4 bytes at PC from executable memory, decode, execute; `SVC #0` through an OS-given relation, which by default traps |
+| `Arm64.Trusted.SystemISA` | the privileged ISA (EL1, exceptions, interrupts) |
+| `Arm64.Trusted.Linux`, `Syscalls`, `Process` | Linux user space: 32 syscalls, signals, the static ELF loader, and `ElfRunsTo`, a statement about every run of an ELF binary |
+| `AsmCore.*` | what is not AArch64-specific: `Mem`, bit-vector, byte and SIMD lane helpers, Linux state and syscall handlers, the ELF64 loader |
+
+The model reads bytes, not text: a proof about it is about the bytes an
+assembler wrote, so no assembly reader is trusted. It is single-threaded:
+barriers are no-ops and acquire and release are plain accesses. It is a
+processor without pointer authentication, so arm64e code is out of reach and
+plain arm64 is not. DeepMind's README (`docs/deepmind/README.md`),
+`Arm64/README.md`, `Arm64/TESTING.md` and the READMEs under `Arm64/Trusted/`
+come with it, unchanged; their links name files of DeepMind's repository that
+Graken does not have.
+
+DeepMind checked the model against Sail's Armv9.4-A model, Unicorn, LLVM and
+qemu, and audited it against Arm's ASL, but not against a processor.
+`Arm64Testing` is its tests that need nothing but Lean, which `lake build`
+runs: `decide +kernel` theorems that `decode`, the untrusted encoder
+`Arm64.encode` (`Arm64/Testing/Harness/Encode.lean`) and `execInstPure`
+agree with Arm's encodings and with known values (PMULL products, SHA and
+AES forms, AdvSIMD shifts and immediates, SVE, the privileged ISA).
+
+Left out, and why:
+
+- `Specs/`: the specification languages of DeepMind's whole-binary proofs
+  (Rust ABI, constant time, codecs). Nothing copied needs them.
+- `ProofLib/` but `KernelSat`: DeepMind's program logic (about 790,000
+  lines, on its own copy of iris-lean), whose use is a later choice. Its
+  fast runner, `ProofLib.Arm64.FastExec`, is not self-contained: its `State`
+  imports `HoareHookBridge`, which imports `ProofLib.Logic.Core`,
+  `ProofLib.Logic.ABI`, `ProofLib.Process.FastElf` and
+  `ProofLib.Arm64.V4.Arm64Abi`. The compiled runners the docs name
+  (`elf_run`, `unit_tests`) are not in DeepMind's export.
+- The rest of `Arm64/Testing/`: the differential harness and its test
+  generators (they assemble text through DeepMind's Rust tools and compare
+  with Sail and Unicorn), the Linux syscall and process regressions (not
+  instruction tests), and the `include_bytes%` and `file_bytes%` tests,
+  whose fixtures are a compiled Rust binary and a file the export lacks.
+- `tools/`, `scripts/`, `VerifiedLibraries/`, `CaseStudies/`,
+  `Equivalence/`, and everything outside `arm64-semantics/`: the libsignal
+  proofs and `third_party/` (libsignal's AGPL code among it).
+
+Two of the copied modules can act when elaborated, and only when used:
+`file_bytes%` (`AsmCore/Surface/FileBytes.lean`) reads a file and runs
+`sha256sum` on it, and `include_bytes%` (`AsmCore/Surface/IncludeBytes.lean`)
+reads a file; nothing here uses either. `bv_kernel` writes a CNF file under
+`.lake/bv_kernel_tmp/`, runs `cadical` on it and reads its proof.
+
 ## License
 
 Apache 2.0 (LICENSE). The files from Kraken also carry Kraken's MIT licence
 (`LICENSES/Kraken-LICENSE`); those from Doppio come under Apache 2.0
-(`LICENSES/Doppio-LICENSE`, with `LICENSES/Doppio-THIRD-PARTY-NOTICES.md`).
+(`LICENSES/Doppio-LICENSE`, with `LICENSES/Doppio-THIRD-PARTY-NOTICES.md`),
+and those from DeepMind's code-verification under Apache 2.0 too
+(`LICENSES/DeepMind-code-verification-LICENSE`, Copyright 2026 Google LLC).
 See NOTICE.

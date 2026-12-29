@@ -2,9 +2,10 @@ Graken (goose-graken)
 Copyright 2026 SorinS
 
 Graken is an independent fork of Kraken (https://github.com/AeneasVerif/kraken)
-with Doppio's program logic and readers (https://github.com/leanprover/doppio).
-It is not affiliated with or endorsed by either project, and it does not track
-them.
+with Doppio's program logic and readers (https://github.com/leanprover/doppio)
+and DeepMind's AArch64 model and bv_kernel tactic
+(https://github.com/google-deepmind/code-verification). It is not affiliated
+with or endorsed by any of these projects, and it does not track them.
 
 Graken is licensed under the Apache License, Version 2.0 (LICENSE). The files
 from Kraken also carry Kraken's MIT licence, kept in LICENSES/Kraken-LICENSE.
@@ -69,6 +70,55 @@ Doppio
   LICENSES/Kraken-LICENSE) and say so in their first line. None of the files
   Graken has from Doppio is among those the notices name as derived from
   con-leche, con-ron, con-agua or Batteries.
+
+
+DeepMind code-verification
+
+  Repository  https://github.com/google-deepmind/code-verification
+  Commit      af5086ea93b3b41e989462d01991333ff78d5553 (2026-12-19; the
+              repository's tag v0.5.0, its engine arm64-semantics at v0.90.4)
+  Licence     Apache License, Version 2.0, Copyright 2026 Google LLC; the
+              text is LICENSES/DeepMind-code-verification-LICENSE, the
+              engine's arm64-semantics/LICENSE
+  Copied      from arm64-semantics/, each at its path there, unchanged:
+
+                AsmCore.lean, AsmCore/ (its 40 Lean files)
+                Arm64.lean, Arm64/Trusted.lean, Arm64/Trusted/
+                Arm64/README.md, Arm64/TESTING.md
+                Arm64/Testing/Conformance/IsaConformance.lean
+                Arm64/Testing/Conformance/SveConformance.lean
+                Arm64/Testing/SystemISATest.lean
+                Arm64/Testing/Harness/Encode.lean
+                Arm64/Testing/Harness/SveEncode.lean
+                Arm64/Testing/Harness/SyscallExec.lean
+                ProofLib/BV/KernelSat.lean, ProofLib/BV/README.md
+
+              and, unchanged at new paths, arm64-semantics/README.md as
+              docs/deepmind/README.md and arm64-semantics/LICENSE as
+              LICENSES/DeepMind-code-verification-LICENSE. This
+              repository's commit 7a2f378 adds them, each byte for byte
+              DeepMind's blob.
+
+  No copied file is changed: each keeps Google's copyright and licence
+  header, so none carries a notice of change (Apache 2.0, section 4(b)).
+  Lean 4.37.1 builds them as they are (DeepMind's toolchain is v4.36.0),
+  through Graken's lakefile.toml (the libraries AsmCore, Arm64,
+  Arm64Testing and KernelSat) in place of DeepMind's lakefiles, which are
+  left out. The README files describe DeepMind's whole repository, and
+  some of their links name files Graken does not have.
+
+  Left out: the rest of the repository. Outside arm64-semantics/ that is
+  the libsignal proofs and specifications, the comparator, and
+  third_party/ (libsignal's code under AGPL-3.0, iris-lean, hashbrown).
+  Inside it: Specs/, ProofLib/ but KernelSat.lean, VerifiedLibraries/,
+  CaseStudies/, Equivalence/, tools/ (Rust), scripts/, the lakefiles, and
+  Arm64/Testing/ but the six modules above. The repository's top-level
+  LICENSE names exceptions to Apache 2.0 for files under third_party/ and
+  for a compiled case-study binary; Graken has none of them. The engine has
+  no NOTICE file, and the copied files carry no notice besides Google's.
+  DeepMind's README says the model follows Arm's machine-readable A64
+  specification (XML and ASL); the copied files name ASL functions and
+  quote short formulas of it in comments, and include no Arm file.
 
 
 Changes
