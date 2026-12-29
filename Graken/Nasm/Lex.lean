@@ -31,9 +31,9 @@ ends a line (its `line_from_file`).
 
 `%line N[+M] [file]` (nasm 3.02's manual, 5.14.1) tells nasm that this line is line `N` of `file` and
 that each line after it is `M` lines further on (1 if `+M` is not written), so the next line is line
-`N + M`. goose-goose writes `%line N+0 file.goose` before the instructions of Goose line `N`, which are
-then all line `N`, so that the debug information nasm and goose-asm write names the Goose source and
-line (nasm 3.02's DWARF line table, `-g -F dwarf`, does). nasm's preprocessor takes the directive before
+`N + M`. goose-goose is to write `%line N+0 file.goose` before the instructions of Goose line `N`, which
+are then all line `N`, so that debug information names the Goose source and line: nasm's DWARF line
+table (`-g -F dwarf`), and goose-asm's with `-g`. nasm's preprocessor takes the directive before
 anything else on its line (after joining lines and removing the comment), and it writes nothing. So
 `lexLine` gives it no token, like a comment, and the reader reads the line as an empty one: no item, no
 Kraken directive. `asm_text_nasm`, which calls `lexLine` as well as `readLine` on each line, takes it the

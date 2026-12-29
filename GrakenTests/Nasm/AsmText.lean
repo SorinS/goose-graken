@@ -166,7 +166,7 @@ error: asm_text_nasm: size.asm:3: the operation size of 'inc' is not specified: 
 #guard_msgs in
 asm_text_nasm bad_size from "../../tests/nasm/asmtext/bad/MANIFEST-size-nasm" sha256 "f295f2689c82980dd77d6bd892ca1219945993a1ff2c38235d248ae0f2f287a4" allowed "../../tools/asmread/allowed-instructions.tsv"
 
-/-! `%line` lines, which goose-goose writes before the instructions of each Goose line, are empty lines
+/-! `%line` lines, which goose-goose is to write before the instructions of each Goose line, are empty
 to `asm_text_nasm`: `tests/nasm/asmtext/line` holds the NASM twins again with `%line` lines among their
 lines (on the first line, between a label and its instruction, two in a row, in the table part, on the
 last line), and they declare the same terms. Positions, and the lines that errors name, are the files'

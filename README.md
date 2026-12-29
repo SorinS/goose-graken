@@ -131,9 +131,9 @@ function over strings, run at elaboration time by `asm_text_nasm`.
 | `section`, `global`, `extern`, `static`, `bits 64`, `default rel`/`abs` | no directive (AsmRead's conventions use them) |
 | `%line N[+M] [file]`, nasm's source-line directive | nothing: an empty line (below) |
 
-goose-goose writes `%line N+0 file.goose` before the instructions of Goose
-line `N`, so that nasm and goose-asm's `-g` write debug information that
-points at the Goose source: `%line N+M` makes its own line line `N` of the
+goose-goose is to write `%line N+0 file.goose` before the instructions of
+Goose line `N`, so that the debug information nasm and goose-asm's `-g`
+write points at the Goose source: `%line N+M` makes its own line line `N` of the
 file, and each line after it `M` further on (nasm 3.02's DWARF line table
 puts the instructions at line `N`). nasm takes the directive before anything
 else on its line and writes nothing for it, and the reader takes it as an
