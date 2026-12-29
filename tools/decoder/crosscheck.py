@@ -60,6 +60,8 @@ ROWS.update({
     "0FA4": row([0x0F, 0xA4], 1), "0FA5": row([0x0F, 0xA5]), "0FAC": row([0x0F, 0xAC], 1), "0FAD": row([0x0F, 0xAD]),
     "0FBC": row([0x0F, 0xBC], more=[[0x66, 0xF3], [0xF3, 0x66], [0xF3, 0x48]]),
     "86": row([0x86]), "87": row([0x87]),
+    "68": row([0x68], "z", modrm=False, more=REXES), "8F": row([0x8F]),
+    "B0+r": row([0xB0], 1, modrm=False, plus_r=True, more=REXES),
 })
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
@@ -142,12 +144,14 @@ def hexs(bs):
 
 def clean(text):
     """A disassembler's AT&T text as Kraken's parser reads it: no comment, single spaces, no %riz/%eiz
-    (an index field of 100, no index), no REX prefix GNU names because no field of it is used."""
+    (an index field of 100, no index), no REX prefix GNU names because no field of it is used; the
+    `*` of a call or jump through a register or memory dropped (Kraken writes `callq %rax`)."""
     text = text.split("#")[0].strip()
     text = re.sub(r"^(rex(\.[WRXB]+)?\s+)+", "", text)
     text = re.sub(r",%[re]iz(,\d)?", "", text)
     text = re.sub(r"\(\)", "", text)
-    return re.sub(r"\s+", " ", text.replace(", ", ","))
+    text = re.sub(r"\s+", " ", text.replace(", ", ","))
+    return re.sub(r"^((?:call|jmp)q?) \*", r"\1 ", text)
 
 
 def llvm_one(llvm_mc, bs):
@@ -304,10 +308,14 @@ def reason(row, bs, npre, llvm, gnu):
         return "lea of a register"
     if row == "FF" and k in (3, 5):
         return "FF /3, /5: far call and jmp"
-    if row == "FF" and k in (2, 4):
-        return "FF /2, /4: call and jmp through r/m64, not in the table"
-    if row == "FF" and k == 6 and 0x66 in pre:
-        return "66 before push (16 bits)"
+    if row == "FF" and k in (2, 4) and 0x66 in pre:
+        return "66 before call or jmp (a 16-bit target to AMD, ignored by Intel)"
+    if (row == "FF" and k == 6 or row in ("68", "8F")) and 0x66 in pre:
+        return "66 before push or pop (16 bits)"
+    if 0x66 in pre and row == "B0+r":
+        return "66 before an operation on bytes"
+    if row == "8F" and k != 0:
+        return "8F /1 to /7, blank in Intel's map (AMD's XOP to objdump)"
     if row == "90+r" and 0x66 in pre and bs[npre] == 0x90:
         return "66 90 (llvm-mc reads nop, objdump xchg %ax,%ax)"
     if row in ("FC", "FD") and 0x66 in pre:

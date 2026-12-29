@@ -5,7 +5,8 @@
 -- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3), movsx (0F BE, 0F BF), and the rows of the
 -- allowed list's other integer instructions: inc and dec of bytes (FE), the other operations of one operand of
 -- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), shld and shrd (0F A4, A5, AC,
--- AD), bsf (0F BC), xchg of bytes and with rax (86, 90+r), nop (90), cld (FC) and std (FD).
+-- AD), bsf (0F BC), xchg of bytes and with rax (86, 90+r), push imm32 (68), pop m64 (8F /0), mov r8, imm8
+-- (B0+r), call and jmp through r/m64 (FF /2, /4), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -26,7 +27,7 @@ and the opcode map of the Intel 64 manual (volume 2, chapter 2 and appendix A) a
 and is meant to be read against them. It does not know the assembly text, the assembler or Kraken's parser: what it
 says of some bytes depends on these bytes alone. An instruction can have a second encoding that the table does not
 have (`push` of a 4-byte number, `xchg` with `rax`): those bytes are `none`. The program has none of them. (Graken:
-the table now has `xchg` with `rax`.)
+the table now has both.)
 
 What it covers: the opcode rows that occur in the program, and with them these families, also where a row of them does
 not occur:
@@ -44,7 +45,9 @@ one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map
 `bts`, `btr` and `btc` of 16, 32 and 64 bits, by a register (`0F A3`, `AB`, `B3`, `BB`) or an immediate byte
 (`0F BA /4` to `/7`); `shld` and `shrd` by an immediate byte or `cl` (`0F A4`, `A5`, `AC`, `AD`); `bsf` (`0F BC`,
 beside Doppio's `bsr`); `xchg` of bytes (`86`) and of a register with `ax`, `eax` or `rax` (`90+r`), and `nop`
-(`90` without REX.B); `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+(`90` without REX.B); `push` of a 4-byte number (`68`), `pop` of r/m64 (`8F /0`), `mov` of an immediate byte to a
+byte register (`B0+r`), `call` and `jmp` through r/m64 (`FF /2`, `/4`); `cld` (`FC`) and `std` (`FD`). They read the
+prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -261,6 +264,9 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   else if 0x90 ≤ op ∧ op < 0x98 then
     if op = 0x90 ∧ p.b = 0 then ok (w := .W64) .nop bs
     else ok (.xchg (.reg (reg p v (op - 0x90 + p.b))) (reg p v 0)) bs
+  -- (Graken) B0+r  mov r8, Ib
+  else if 0xB0 ≤ op ∧ op < 0xB8 then
+    (imm 1 .W8 bs).bind fun (i, rest) => ok (.mov (.reg (reg p .W8 (op - 0xB0 + p.b))) (.imm i)) rest
   -- B8+r  mov r, Iv (an immediate of the full width: 8 bytes at 64 bits)
   else if 0xB8 ≤ op ∧ op < 0xC0 then
     (imm v.bytes v bs).bind fun (i, rest) => ok (.mov (.reg (reg p v (op - 0xB8 + p.b))) (.imm i)) rest
@@ -273,6 +279,8 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       ok (.imul (some (.reg (reg p v r))) (rmAt p v m) (.imm i)) rest
   | 0x6B => (modrm p bs).bind fun (r, m, rest) => (imm 1 v rest).bind fun (i, rest) =>
       ok (.imul (some (.reg (reg p v r))) (rmAt p v m) (.imm i)) rest
+  -- (Graken) 68  push Iz (4 bytes, sign-extended to 64 bits; `66 68`, a push of 16 bits, falls to Doppio's test of 66)
+  | 0x68 => (imm 4 .W64 bs).bind fun (i, rest) => ok (w := .W64) (.push (.imm i)) rest
   -- 6A  push Ib
   | 0x6A => (imm 1 .W64 bs).bind fun (i, rest) => ok (w := .W64) (.push (.imm i)) rest
   -- 80 /k  op Eb, Ib        81 /k  op Ev, Iz        83 /k  op Ev, Ib
@@ -299,6 +307,9 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       match m with
       | .mem a => ok (.lea (reg p v r) a) rest
       | .reg _ => none
+  -- (Graken) 8F /0  pop Ev (64 bits wide without REX.W; /1 to /7 are blank in Intel's map, and AMD's XOP there)
+  | 0x8F => (modrm p bs).bind fun (k, m, rest) =>
+      if k % 8 = 0 then ok (.pop (rmAt p .W64 m)) rest else none
   -- A8  test al, Ib        A9  test ax/eax/rax, Iz
   | 0xA8 => (imm 1 .W8 bs).bind fun (i, rest) => ok (.test (.reg (reg p .W8 0)) (.imm i)) rest
   | 0xA9 => (imm p.immBytes v bs).bind fun (i, rest) => ok (.test (.reg (reg p v 0)) (.imm i)) rest
@@ -361,11 +372,18 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       | 1 => ok (.dec (rmAt p .W8 m)) rest
       | _ => none
   -- FF /0  inc Ev        /1  dec Ev        /6  push Ev (64 bits wide without REX.W)
+  -- (Graken) /2  call Ev        /4  jmp Ev, through a 64-bit register or memory (with 66 an AMD processor would take a
+  -- 16-bit target and an Intel one ignores it: Doppio's test of 66 refuses it); /3 and /5, the far forms, stay unread
   | 0xFF => (modrm p bs).bind fun (k, m, rest) =>
+      let target : RelRegOrMem := match m with
+        | .reg n => .reg (reg p .W64 n)
+        | .mem a => .mem a
       match k % 8 with
       | 0 => ok (.inc (rmAt p v m)) rest
       | 1 => ok (.dec (rmAt p v m)) rest
       | 6 => ok (.push (.regOrMem (rmAt p .W64 m))) rest
+      | 2 => ok (w := .W64) (.call target) rest
+      | 4 => ok (w := .W64) (.jmp target) rest
       | _ => none
   | _ => none
 

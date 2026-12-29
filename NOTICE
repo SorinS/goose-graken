@@ -179,8 +179,10 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             bt, bts, btr and btc (0F A3, AB, B3, BB, BA);
                             shld and shrd (0F A4, A5, AC, AD); bsf (0F
                             BC); xchg of bytes (86) and with rax (90+r, of
-                            which 90 without REX.B stays nop). Doppio's
-                            other rows are unchanged
+                            which 90 without REX.B stays nop); push imm32
+                            (68), pop m64 (8F /0), mov r8, imm8 (B0+r); call
+                            and jmp through r/m64 in Doppio's row FF (/2,
+                            /4). Doppio's other rows are unchanged
 
 
 Graken's own files

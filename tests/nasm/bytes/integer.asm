@@ -7,7 +7,9 @@
 ; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement;
 ; shld and shrd at 16, 32 and 64 bits by an immediate byte and by cl (0F A4, A5, AC, AD); bsf (0F BC)
 ; beside tzcnt (F3 0F BC); xchg of bytes (86) and of a register with ax, eax or rax (90+r), and the
-; forms nasm writes in the other order (divergent).
+; forms nasm writes in the other order (divergent); push of a 4-byte number (68: nasm -O0 writes every
+; push of a number so), pop of memory (8F /0), mov of an immediate byte to a byte register (B0+r), and
+; call and jmp through a register or memory (FF /2, /4).
 bits 64
 default rel
 L:
@@ -232,3 +234,35 @@ xchg:
     xchg eax, ebx             ; divergent: nasm writes 93, xchg ebx, eax (the register of the opcode first)
     xchg rax, r15             ; divergent: nasm writes 49 97, xchg r15, rax
     xchg eax, eax
+push_pop_mov:
+    push 0
+    push 127
+    push 128
+    push -129
+    push 0x7fffffff
+    push -0x80000000
+    pop qword [rdi]
+    pop qword [rsp]
+    pop qword [rsp+8]
+    pop qword [rel L]
+    pop qword [r12+r13*8]
+    mov al, 0
+    mov cl, 1
+    mov ah, 0x7f
+    mov bh, 0x80
+    mov dil, 0xff
+    mov spl, -1
+    mov r8b, 200
+    mov r15b, -128
+call_jmp:
+    call rax
+    call r9
+    call qword [rdi]
+    call qword [rel L]
+    call [rsp+8]
+    call [abs 0x1000]
+    jmp rbx
+    jmp r15
+    jmp qword [rdi+rsi*8]
+    jmp qword [rel L]
+    jmp [r13]

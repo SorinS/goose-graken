@@ -153,8 +153,7 @@ def checkFixture (name : String) : MetaM String := do
     (if wrong.isEmpty then "" else "\n WRONG:\n" ++ "\n".intercalate wrong.toList)
 
 /--
-info: programs: 148 instructions read as the decoder reads nasm's bytes, 5 lines of data words are nasm's bytes
- not in the decoder's table: 5 lines: call, jmp, pop, push ×2
+info: programs: 153 instructions read as the decoder reads nasm's bytes, 5 lines of data words are nasm's bytes
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "programs")
@@ -181,10 +180,10 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1490 instructions read as the decoder reads nasm's bytes
+info: forms: 1493 instructions read as the decoder reads nasm's bytes
  divergent, as marked (1):
   xchg bl, al  ->  xchg al, bl
- not in the decoder's table: 34 lines: jrcxz, mov, movsb, movsd, movsq, movsw, pop, push, rep ×8, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
+ not in the decoder's table: 31 lines: jrcxz, movsb, movsd, movsq, movsw, rep ×8, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
@@ -194,7 +193,7 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
 /--
-info: integer: 210 instructions read as the decoder reads nasm's bytes
+info: integer: 240 instructions read as the decoder reads nasm's bytes
  divergent, as marked (4):
   xchg al, bl  ->  xchg bl, al
   xchg r10b, dil  ->  xchg dil, r10b
