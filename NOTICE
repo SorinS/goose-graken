@@ -84,7 +84,7 @@ instructions:
   Doppio/Bytes/Decode.lean  the mandatory prefixes 66, F2 and F3, the opcode
                             maps 0F 38 and 0F 3A, VEX, and rows for the
                             instructions of S1, after Doppio's rows, which
-                            are unchanged; decode_pos proved again
+                            S1 left unchanged; decode_pos proved again
   tools/asmread/allowed-instructions.tsv
                             rows added for the instructions of S1 (their
                             semantics column says "Graken S1"); rows of
@@ -108,6 +108,15 @@ instructions:
   Kraken/X64/Test/asm_tests.py, Kraken/X64/Test/README.md
                             a test's '# Requires:' line may name any CPU
                             flags (it named avx512f only)
+
+Since S1, for the instructions goose-goose emits, from Doppio (Apache 2.0,
+section 4(b)):
+
+  Doppio/Bytes/Decode.lean  among Doppio's rows, the rest of the shift and
+                            rotate group: rol, ror, rcl and rcr in the rows
+                            C1, D1 and D3 (Doppio's shift), and the rows C0,
+                            D0 and D2 of bytes; and movsx, the rows 0F BE and
+                            0F BF. Doppio's other rows are unchanged
 
 
 Graken's own files

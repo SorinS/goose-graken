@@ -21,8 +21,9 @@ the decoder's instruction must be the reader's, with
 
 Data words are compared with their bytes. A line the decoder has no row for is counted, by mnemonic: the
 decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
-no others (no EVEX, no rotates, `bt`, string instructions, ...). The lines marked `divergent:` in a fixture are those whose instruction nasm writes
-otherwise than the text says; each must differ from the decoder's reading, and all others must not.
+no others (no EVEX, `bt`, string instructions, ...). The lines marked `divergent:` in a fixture are those whose
+instruction nasm writes otherwise than the text says; each must differ from the decoder's reading, and all others
+must not.
 -/
 
 open Lean Meta Kraken.X64 Graken.Nasm GrakenTests.Nasm Doppio.Bytes
@@ -178,8 +179,8 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1255 instructions read as the decoder reads nasm's bytes
- not in the decoder's table: 270 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, cld, dec ×2, div, idiv ×7, imul ×8, inc ×2, jrcxz, mov, movsb, movsd, movsq, movsw, movsx ×10, mul ×2, neg ×2, nop, not ×2, pop, push, rcl ×24, rcr ×24, rep ×8, rol ×24, ror ×24, sar ×6, shl ×6, shld ×12, shr ×6, shrd ×12, std, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
+info: forms: 1379 instructions read as the decoder reads nasm's bytes
+ not in the decoder's table: 146 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, cld, dec ×2, div, idiv ×7, imul ×8, inc ×2, jrcxz, mov, movsb, movsd, movsq, movsw, mul ×2, neg ×2, nop, not ×2, pop, push, rep ×8, shld ×12, shrd ×12, std, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")

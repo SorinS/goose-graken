@@ -1,7 +1,8 @@
 -- Changed by Graken (Apache License 2.0, section 4(b); see NOTICE): the mandatory prefixes 66, F2 and F3, the
 -- opcode maps 0F 38 and 0F 3A, VEX, and the rows of the SSE2 to SSE4.2 integer instructions, AES, PCLMULQDQ,
 -- SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, and of the AVX and AVX2 forms of the vector ones
--- (with VAES and VPCLMULQDQ), after Doppio's rows.
+-- (with VAES and VPCLMULQDQ), after Doppio's rows; and among Doppio's rows, the rest of the shift and rotate
+-- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3) and movsx (0F BE, 0F BF).
 module
 
 public import Kraken.X64.Syntax
@@ -28,7 +29,12 @@ not occur:
 * the eight binary operations of `00..3F` and of `80`, `81`, `83`;
 * the sixteen conditions of `70+cc`, `0F 40+cc`, `0F 80+cc` and `0F 90+cc`;
 * the eight registers of `50+r`, `58+r`, `B8+r` and `0F C8+r`;
-* the shifts `shl`, `shr` and `sar` in the rows `C1`, `D1`, `D3` (the rotates of this group are not in the table).
+* the shifts `shl`, `shr` and `sar` in the rows `C1`, `D1`, `D3`; (Graken) and the rest of this group, group 2 of the
+  opcode map: the rotates `rol`, `ror`, `rcl` and `rcr` in the same rows, and all seven in the rows `C0`, `D0` and `D2`
+  of bytes, but `/6`, which Intel's map leaves blank.
+
+(Graken) Among Doppio's rows, Graken's rows of the shift and rotate group (above) and of `movsx` (`0F BE`, `0F BF`),
+which goose-goose's code uses, read the prefixes as Doppio's do.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
 opcode maps `0F 38` and `0F 3A`, and VEX (`C4` and two bytes, `C5` and one), for the SSE2 to SSE4.2 integer
@@ -204,8 +210,12 @@ def ok {w : Width} (op : Operation w) (rest : List Nat) : Out :=
 def binop {w : Width} : Nat → RegOrMem w → Operand w → Operation w
   | 0 => .add | 1 => .or | 2 => .adc | 3 => .sbb | 4 => .and | 5 => .sub | 6 => .xor | _ => .cmp
 
-/-- The shifts by the register field of `C1`, `D1`, `D3`. -/
+/-- The shifts by the register field of `C1`, `D1`, `D3`. (Graken) The shifts and rotates of group 2, by the register
+field of `C0`, `C1`, `D0`, `D1`, `D2`, `D3`: `/0 rol`, `/1 ror`, `/2 rcl`, `/3 rcr` beside Doppio's `/4 shl`, `/5 shr`,
+`/7 sar`. `/6` is blank in Intel's map (AMD's has a second `shl` there, which GNU objdump follows and llvm-mc
+refuses), and no row reads it. -/
 def shift {w : Width} : Nat → Option (RegOrMem w → ShiftCountExpr → Operation w)
+  | 0 => some .rol | 1 => some .ror | 2 => some .rcl | 3 => some .rcr
   | 4 => some .shl | 5 => some .shr | 7 => some .sar | _ => none
 
 /-- **The opcode map, one-byte opcodes.** `E` is the r/m operand, `G` the register of the register field, `I` an
@@ -279,6 +289,13 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       (shift (k % 8)).bind fun f => ok (f (rmAt p v m) (.imm8 (.int64 1))) rest
   | 0xD3 => (modrm p bs).bind fun (k, m, rest) =>
       (shift (k % 8)).bind fun f => ok (f (rmAt p v m) .cl) rest
+  -- (Graken) C0 /k  shift Eb, Ib        D0 /k  shift Eb, 1        D2 /k  shift Eb, cl
+  | 0xC0 => (modrm p bs).bind fun (k, m, rest) => (imm 1 .W8 rest).bind fun (i, rest) =>
+      (shift (k % 8)).bind fun f => ok (f (rmAt p .W8 m) (.imm8 i)) rest
+  | 0xD0 => (modrm p bs).bind fun (k, m, rest) =>
+      (shift (k % 8)).bind fun f => ok (f (rmAt p .W8 m) (.imm8 (.int64 1))) rest
+  | 0xD2 => (modrm p bs).bind fun (k, m, rest) =>
+      (shift (k % 8)).bind fun f => ok (f (rmAt p .W8 m) .cl) rest
   -- C3  ret
   | 0xC3 => ok (w := .W64) .ret bs
   -- C6 /0  mov Eb, Ib        C7 /0  mov Ev, Iz
@@ -337,6 +354,11 @@ def row0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
   -- 0F B6  movzx Gv, Eb        0F B7  movzx Gv, Ew
   | 0xB6 => (modrm p bs).bind fun (r, m, rest) => ok (.movzx (.reg (reg p v r)) (rmAt p .W8 m)) rest
   | 0xB7 => (modrm p bs).bind fun (r, m, rest) => ok (.movzx (.reg (reg p v r)) (rmAt p .W16 m)) rest
+  -- (Graken) 0F BE  movsx Gv, Eb        0F BF  movsx Gv, Ew, Gv of 32 or 64 bits (`66 0F BF`, a word to a word, is
+  -- not in the manuals' tables, nor in Kraken's syntax, whose `movsx` widens)
+  | 0xBE => (modrm p bs).bind fun (r, m, rest) => ok (.movsx (.reg (reg p v r)) (rmAt p .W8 m)) rest
+  | 0xBF => if p.opsize then none else
+      (modrm p bs).bind fun (r, m, rest) => ok (.movsx (.reg (reg p v r)) (rmAt p .W16 m)) rest
   -- 0F BD  bsr Gv, Ev
   | 0xBD => (modrm p bs).bind fun (r, m, rest) => ok (.bsr (reg p v r) (rmAt p v m)) rest
   | _ => none
