@@ -95,6 +95,20 @@ def directiveOf (l : String) : Option LineDirective :=
 #guard forms.all fun (l, _) => match lexLine l with | .ok [] => true | _ => false
 #guard forms.all fun (l, _) => match parseProgram ("bits 64\n" ++ l ++ "\nret") with | .ok [_] => true | _ => false
 
+/-! The preprocessor's other directives stay refused, `%line`'s look-alikes too. -/
+
+/--
+info: %define LINE 5: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+%include "qr.inc": '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+%if 1: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+%lines 5: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+%line.5 x: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+mov eax, 7 % 2: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+-/
+#guard_msgs in
+run_meta logInfo m!"{"\n".intercalate (["%define LINE 5", "%include \"qr.inc\"", "%if 1", "%lines 5",
+  "%line.5 x", "mov eax, 7 % 2"].map fun l => s!"{l}: {verdict ("bits 64\n" ++ l) |>.replace "line 2: " ""}")}"
+
 /-! The reader's line numbers are the text's own lines, whatever `%line` says: in `readText`, and in its
 errors. -/
 
