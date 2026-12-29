@@ -450,6 +450,47 @@ each back. The vector form of `UDOT` (`udot v0.4s, v1.16b, v2.16b`) does not
 decode: the model has `SDOT` and `UDOT` by element only, as its README says,
 so `forms.h` takes the by-element form.
 
+### Syncing again
+
+DeepMind's repository is an export of an internal one and moves fast (four
+engine versions in six weeks). Graken takes a new export only on purpose:
+`tools/deepmind/sync.sh [--apply] [--tree DIR]... [--map OLD=NEW]... COMMIT`
+clones the repository into a temporary directory and compares COMMIT with
+`tools/deepmind/MANIFEST`, which names each DeepMind file here, its path under
+DeepMind's engine directory and its blob. It reports each file as unchanged,
+changed (lines added and removed, imports gained and lost), moved (found by
+its name, or as `--map` says) or gone, the Lean and Markdown files COMMIT adds
+to the directories Graken takes whole (`AsmCore/`, `Arm64/Trusted/`, and each
+`--tree`), and COMMIT's toolchain. Without `--apply` it changes nothing; with
+it, it writes COMMIT's files and the MANIFEST and lists the imports no file
+here provides. Then `lake build`, the changes Lean 4.37.1 needs (marked as
+NOTICE says), NOTICE, README, the lakefile's globs for moved modules, and a
+commit.
+
+DeepMind's open pull request #27 (head `ebc9f66a`, 2026-12-26, engine v0.96.3
+on Lean 4.37.0), which this lift does not take, would bring
+(`sync.sh refs/pull/27/head`, 2026-12-29):
+
+- the engine directory renamed `asm-verify/`;
+- 66 of the 121 files changed, among them `Eval.lean` (+321 −169), `Float.lean`
+  (+70 −63), `State.lean` (+124), `Linux/Effects.lean` (+390 −131),
+  `Harness/SyscallExec.lean` (+2,293 −23) and `IsaConformance.lean` (+149
+  −13); 56 unchanged;
+- 14 new files in `AsmCore/` and `Arm64/Trusted/`, all file-system and
+  socket syscalls (`Fs/Namei`, `Readdir`, `Sync`, `Utimes`, `Path`,
+  `Net/Socket`, `Linux/Fs`, `Linux/Socket`);
+- `KernelSat.lean` moved to `ProofLib/Core/BV/` (the module
+  `ProofLib.Core.BV.KernelSat`, +158 −54: a timeout and limits on conflicts
+  and proof size, cadical found through Lean's own `bv_decide` settings), so
+  the `KernelSat` library's glob and `GrakenTests/BvKernel.lean`'s import
+  would follow, and `ProofLib/BV/README.md` moved to `ProofLib/Arm64/BV/`.
+
+Applied in a scratch copy with those two lines changed, it builds with Lean
+4.37.1 as it is (262 jobs, no warnings), `bv_kernel`'s tests pass, and its
+model agrees with the M1 on all 995,328 cases of the Apple silicon check
+(seed 1). Its experimental x86-64 model would come in with
+`--tree X86/Trusted --tree X86/Trusted.lean --tree X86.lean`.
+
 ## License
 
 Apache 2.0 (LICENSE). The files from Kraken also carry Kraken's MIT licence
