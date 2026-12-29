@@ -4,7 +4,8 @@
 ; RIP-relative (to L, before them) and absolute among them; nop, cld and std (90, FC, FD); not, neg,
 ; mul, imul, div and idiv of bytes (F6 /2 to /7), and imul and idiv of one operand at 16, 32 and 64 bits
 ; (F7 /5, /7); bt, bts, btr and btc at 16, 32 and 64 bits by a register (0F A3, AB, B3, BB) and by an
-; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement.
+; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement;
+; shld and shrd at 16, 32 and 64 bits by an immediate byte and by cl (0F A4, A5, AC, AD).
 bits 64
 default rel
 L:
@@ -160,3 +161,38 @@ bit_tests:
     btc qword [rel L], r10
     btc r14, 62
     btc qword [rsp+16], 127
+double_shifts:
+    shld ax, bx, 1
+    shld r8w, cx, 15
+    shld word [rdi], dx, 31
+    shld word [rel L], si, 200
+    shld bx, ax, cl
+    shld word [rbp+8], r9w, cl
+    shld eax, ebx, 7
+    shld r10d, r11d, 31
+    shld dword [rdi+rsi*4+8], eax, 255
+    shld dword [rel L], ecx, 1
+    shld esp, ebp, cl
+    shld dword [r13], r14d, cl
+    shld rax, rbx, 63
+    shld r12, r15, 32
+    shld qword [rsp+8], rdx, 64
+    shld qword [rel L], r8, 0
+    shld rdi, rsi, cl
+    shld qword [rel L], rax, cl
+    shrd ax, bx, 1
+    shrd r9w, dx, 16
+    shrd word [rsi], cx, 17
+    shrd word [rel L], di, cl
+    shrd cx, ax, cl
+    shrd eax, ebx, 7
+    shrd r12d, r13d, 30
+    shrd dword [rbx+rcx], esi, 128
+    shrd dword [rel L], edx, cl
+    shrd ebp, esp, cl
+    shrd rax, rbx, 63
+    shrd r14, r9, 1
+    shrd qword [rdi], rcx, 100
+    shrd qword [rel L], r11, 33
+    shrd rdx, rax, cl
+    shrd qword [abs 0x1000], r15, cl
