@@ -81,7 +81,9 @@ leanOptions = { weak.Elab.async = false }
 # Its tests, which lake build runs: the NASM reader against Kraken's AT&T
 # parser (the allowed list's forms, Kraken's printer and hardware corpora),
 # asm_text_nasm against asm_text (tests/nasm/asmtext) and the allowed list's
-# verdicts in both syntaxes. They read their files from the package's root.
+# verdicts in both syntaxes; and bv_kernel on the bit-vector facts of x86-64
+# proofs (GrakenTests.BvKernel). They read their files from the package's
+# root.
 [[lean_lib]]
 name = "GrakenTests"
 globs = ["GrakenTests.+"]

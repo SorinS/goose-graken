@@ -195,6 +195,14 @@ hold text adapted from the projects above, and say so in their header:
   GrakenTests/Demo/Clmul.lean
                             follows the proof of goose-lean's
                             asm/GooseAsm/Add3.lean.
+  GrakenTests/BvKernel.lean
+                            uses DeepMind's bv_kernel; its first identity
+                            is the one DeepMind's own test
+                            kernel_add_eq_xor_plus_carry_64
+                            (ProofLib/Testing/BvRedesignTest.lean at
+                            af5086ea) states.
+  tools/deepmind/recheck-bv.sh
+                            follows goose-lean's asm/recheck.sh.
 
 Among Graken's own files, some stand beside Kraken's and Doppio's in their
 directories: Kraken/X64/Aes.lean, Sha1.lean, Gfni.lean, Bits.lean,

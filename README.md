@@ -373,6 +373,33 @@ Left out, and why:
   `Equivalence/`, and everything outside `arm64-semantics/`: the libsignal
   proofs and `third_party/` (libsignal's AGPL code among it).
 
+### `bv_kernel`
+
+`bv_kernel` (`ProofLib.BV.KernelSat`) proves a fixed-width bit-vector goal:
+`bv_normalize`, then bit-blasting into an and-inverter graph with a proof for
+each bit, a refutation by the `cadical` that ships beside `lean`, and the LRAT
+proof trimmed and rebuilt as a term that Lean's kernel checks. Unlike
+`bv_decide` it uses no `Lean.ofReduceBool`, so its theorems rest on the three
+standard axioms only and the independent checkers accept them.
+`GrakenTests/BvKernel.lean`, which `lake build` runs, proves with it 25 facts
+that Kraken's x86-64 semantics and X86WP's rules leave to arithmetic, at 8,
+16, 32 and 64 bits: `add` and `lea` (the carry-save identity, the carry and
+the borrow that `cf` reads, a 32-bit result zero-extended into its 64-bit
+register), `xor`, `rol` and `ror` (`BitVec.rotateLeft` as two shifts, and the
+ChaCha20 quarter-round step goose-lean's `qr_step` proves), `shl`, `shr` and
+`sar`, and `movzx`, `movsx` and `movsxd`. Each theorem's axioms are checked to
+be `propext`, `Classical.choice` and `Quot.sound`, and a false rotation is
+refused with cadical's counterexample.
+
+On the M1, the 25 proofs take 2.8 s of tactic time and 0.55 s of kernel
+checking in all; the largest, `add_xor_and_64`, 0.5 s and 0.17 s, with a
+term of 121,421 nodes (672,428 unshared). Eight go through cadical, twelve
+are refuted by the bit-blaster's constant folding, and five are closed by
+`bv_normalize` alone. `tools/deepmind/recheck-bv.sh` re-checks them as
+goose-lean's `asm/recheck.sh` does: the toolchain's lean4export writes the 25
+theorems and what they use, 2,981 declarations (34 MB), and con-leche accepts
+them in 0.9 s and con-ron in 2.4 s, both in their `--verified` mode.
+
 Two of the copied modules can act when elaborated, and only when used:
 `file_bytes%` (`AsmCore/Surface/FileBytes.lean`) reads a file and runs
 `sha256sum` on it, and `include_bytes%` (`AsmCore/Surface/IncludeBytes.lean`)
