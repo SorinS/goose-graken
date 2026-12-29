@@ -203,10 +203,12 @@ hold text adapted from the projects above, and say so in their header:
                             af5086ea) states.
   tools/deepmind/recheck-bv.sh
                             follows goose-lean's asm/recheck.sh.
-  tools/deepmind/silicon/   the Apple silicon check (forms.h, native.c,
-                            SiliconEval.lean, check.sh), Graken's own; it
-                            runs DeepMind's model through its decode and
-                            execInstPure, and quotes nothing of it.
+  tools/deepmind/silicon/   the check of DeepMind's model against a
+                            processor, an Apple M1 or Graviton4 (forms.h,
+                            sve.h, native.c, SiliconEval.lean, check.sh),
+                            Graken's own; it runs DeepMind's model through
+                            its decode and execInstPure, and quotes nothing
+                            of it.
   tools/deepmind/sync.sh, tools/deepmind/MANIFEST, tools/deepmind/review.sh
                             bring another export of DeepMind's
                             repository in, and review it; the MANIFEST

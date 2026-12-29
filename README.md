@@ -347,9 +347,9 @@ Graken does not have.
 
 DeepMind checked the model against Sail's Armv9.4-A model, Unicorn, LLVM and
 qemu, and audited it against Arm's ASL, but not against a processor (Graken
-checks it against an Apple M1, below). `Arm64Testing` holds its tests that
-need nothing but Lean, which `lake build` runs: `decide +kernel` theorems
-that `decode`, the untrusted encoder
+checks it against an Apple M1 and Graviton4, below). `Arm64Testing` holds its
+tests that need nothing but Lean, which `lake build` runs: `decide +kernel`
+theorems that `decode`, the untrusted encoder
 `Arm64.encode` (`Arm64/Testing/Harness/Encode.lean`) and `execInstPure`
 agree with Arm's encodings and with known values (PMULL products, SHA and
 AES forms, AdvSIMD shifts and immediates, SVE, the privileged ISA).
@@ -412,49 +412,127 @@ goose-lean's `asm/recheck.sh` does: the toolchain's lean4export writes the 25
 theorems and what they use, 2,981 declarations (34 MB), and con-leche accepts
 them in 0.9 s and con-ron in 2.4 s, both in their `--verified` mode.
 
-### Apple silicon
+### On processors: an Apple M1 and Graviton4
 
 DeepMind's model has been checked against Sail, Unicorn and qemu but never
-against a processor. `tools/deepmind/silicon/check.sh` checks it against an
-Apple M1, an AArch64 processor DeepMind never tested on (macOS on Apple
-silicon only, so not in CI; run `tools/deepmind/silicon/check.sh [CASES [SEED]]`
-on such a Mac):
+against a processor. `tools/deepmind/silicon/check.sh [CASES [SEED [LOG]]]`
+checks it against the AArch64 processor it runs on, under macOS on Apple
+silicon or Linux on arm64 (so not in CI): it has run on an Apple M1, and on
+AWS Graviton4 (Neoverse V2, an Armv9.0 processor), whose SVE2 no Apple
+processor has.
 
-- `forms.h` lists 243 instructions, each a line of assembly with operands
-  among v0–v7 and x0–x7: AES (6: `AESE`, `AESD`, `AESMC`, `AESIMC`, two in
-  place), SHA-1 (6), SHA-256 (4), SHA-512 (4), SHA-3 (7: `EOR3`, `BCAX`,
-  `RAX1`, `XAR` with four rotations), PMULL and PMULL2 in both widths (4),
-  CRC32 and CRC32C at every width (8), TBL and TBX with one to four tables
-  (12), integer NEON (109: arithmetic, logic, compares, across-lane and
-  widening forms, by-element `MUL`, `UMULL` and `SDOT`/`UDOT`, shifts with
-  their immediates, narrowing, `REV16`/`REV32`/`REV64`, `EXT`, `ZIP`, `UZP`,
-  `TRN`, `DUP`, `INS`, `UMOV`, `SMOV`, `MOVI`, `MVNI`, `ORR` immediate),
-  saturating NEON that sets FPSR.QC (11), moves between the register files
-  (6), base integer (31: flags, carries, `UMULH`, divides, bitfields,
-  `CCMP`, ...) and scalar IEEE floating point (35, with FPSR's flags and
-  `FCMP`'s NZCV).
-- `native.c` (clang) runs each one on the processor: the word clang's
-  assembler made of the line is patched into a stub in a `MAP_JIT` page,
-  which loads random inputs into v0–v7, x0–x7, NZCV and FPSR, executes the
-  word and stores them back. The inputs lean to the edges: special words,
-  small bytes (table indices), and in floating-point lanes zeros,
-  infinities, quiet and signalling NaNs, subnormals, ties, and the bounds of
-  the integer conversions. It refuses to run unless FPCR is 0, the value the
-  model pins, and checks first that the stub with a `NOP` gives back its
-  inputs.
+- `forms.h` lists 243 instructions, each a line of assembly with the feature
+  it needs and operands among v0–v7 and x0–x7: AES (6: `AESE`, `AESD`,
+  `AESMC`, `AESIMC`, two in place), SHA-1 (6), SHA-256 (4), SHA-512 (4),
+  SHA-3 (7: `EOR3`, `BCAX`, `RAX1`, `XAR` with four rotations), PMULL and
+  PMULL2 in both widths (4), CRC32 and CRC32C at every width (8), TBL and TBX
+  with one to four tables (12), integer NEON (109: arithmetic, logic,
+  compares, across-lane and widening forms, by-element `MUL`, `UMULL` and
+  `SDOT`/`UDOT`, shifts with their immediates, narrowing,
+  `REV16`/`REV32`/`REV64`, `EXT`, `ZIP`, `UZP`, `TRN`, `DUP`, `INS`, `UMOV`,
+  `SMOV`, `MOVI`, `MVNI`, `ORR` immediate), saturating NEON that sets FPSR.QC
+  (11), moves between the register files (6), base integer (31: flags,
+  carries, `UMULH`, divides, bitfields, `CCMP`, ...) and scalar IEEE floating
+  point (35, with FPSR's flags and `FCMP`'s NZCV).
+- `sve.h` lists the SVE and SVE2 instructions, for a processor with SVE, at a
+  vector length of 128 bits (z0–z7 are then v0–v7), with operands among
+  z0–z7, p0–p7 and x0–x7. Its 462 `F` lines are the model's SVE instructions
+  that need no memory: integer arithmetic and logic, predicated, unpredicated
+  and immediate, with dot products, `INDEX` and `ADR` (91); shifts, with
+  SVE2's rounding, saturating and accumulating ones (44); permutes (73:
+  `TBL`/`TBX` with one and two tables, `ZIP`/`UZP`/`TRN`, `EXT`, `REV` and
+  `REVB`/`REVH`/`REVW`, `DUP` and `CPY`, `SEL`, unpacking, `INSR`, `SPLICE`,
+  `COMPACT`, `LASTA`/`LASTB`, `CLASTA`/`CLASTB`); predicates (86: `PTRUE(S)`
+  with patterns, `WHILE*` with SVE2's, logic, `SEL`, `PTEST`,
+  `PFIRST`/`PNEXT`, `BRK*`, permutes, `PUNPK`, `CNTP`, increments by predicate
+  and by pattern with saturation, `RDVL`/`ADDVL`/`ADDPL`,
+  `SETFFR`/`WRFFR`/`RDFFR(S)`, `CTERM`); compares into predicates (28);
+  reductions (19); SVE2 integer (65: halving, saturating, multiplies by
+  vector and by element, widening, narrowing); SVE2's `EOR3`, `BCAX`,
+  `BSL`/`BSL1N`/`BSL2N`/`NBSL`, `XAR` and `EORBT`/`EORTB` (19); `PMUL` and
+  `PMULLB`/`PMULLT` to 16 and 64 bits (6); and a sample of floating point
+  (31). Its 34 `X` lines are instructions the model does not have, SVE2-AES,
+  `PMULLB`/`PMULLT` to 128 bits, `RAX1`, `BDEP`/`BEXT`/`BGRP`, and I8MM and
+  BF16 in SVE and in AdvSIMD: the processor runs them, and the check is that
+  the model fails closed. Its 9 `sve2p2` lines are SVE2.2's zeroing forms of
+  integer unary instructions, which the model decodes (below).
+- `native.c` runs each one on the processor: the word the C compiler's
+  assembler made of the line is patched into a stub, which loads random
+  inputs into v0–v7, x0–x7, NZCV and FPSR, and for SVE forms p0–p7 and FFR,
+  executes the word and stores them back. One harness serves both systems,
+  with per-OS parts: on macOS a `MAP_JIT` page, `pthread_jit_write_protect_np`,
+  `sys_icache_invalidate` and `sysctl hw.optional.*`; on Linux a page that is
+  never writable and executable at once (`mmap`, `mprotect` to patch),
+  `__builtin___clear_cache` and `getauxval(AT_HWCAP, AT_HWCAP2)`. A form runs
+  only where the system says the processor has its feature, and a word the
+  processor refuses (SIGILL) is reported, not fatal. SVE forms run at a
+  vector length of 128 bits, which Linux is asked for when it is another. The
+  inputs lean to the edges: special words, small bytes and lanes (table and
+  `DUP` indices, shift amounts), predicates of every element size, their
+  prefixes and random bits, and in floating-point lanes zeros, infinities,
+  quiet and signalling NaNs, subnormals, ties, and the bounds of the integer
+  conversions; FFR and p7 hold monotonic predicates only, since `WRFFR` of
+  any other value is UNPREDICTABLE. It refuses to run unless FPCR is 0, the
+  value the model pins, and checks first that each stub with a `NOP` gives
+  back its inputs.
 - `SiliconEval.lean` (`dm_silicon_eval`, built on demand, not by `lake build`)
   decodes the same word with DeepMind's `Arm64.decode`, runs
-  `Arm64.execInstPure` on a `CpuState Unit Unit` holding the same inputs,
-  and requires the model to run (status `.Running`, PC + 4) and to give the
-  processor's v0–v7, x0–x7, NZCV and FPSR; it prints every difference with
-  its inputs, and says whether DeepMind's encoder gives the word back.
+  `Arm64.execInstPure` on a `CpuState Unit Unit` holding the same inputs (its
+  SVE state at the model's default vector length, 128 bits), and requires the
+  model to run (status `.Running`, PC + 4) and to give the processor's v0–v7,
+  x0–x7, NZCV, FPSR, p0–p7 and FFR; it prints every difference with its
+  inputs, lists the forms the processor did not run and why, and says
+  whether DeepMind's encoder gives the word back.
 
 On an M1 (macOS 26.6.2, Apple clang 21), with seed 1 and 4,096 cases per
 instruction, then seed 2 and 16,384: 4,976,640 cases, and the model and the
 processor agree on every one; every word decodes, and the encoder gives
 each back. The vector form of `UDOT` (`udot v0.4s, v1.16b, v2.16b`) does not
 decode: the model has `SDOT` and `UDOT` by element only, as its README says,
-so `forms.h` takes the by-element form.
+so `forms.h` takes the by-element form. The shared harness gives the M1 the
+same words and inputs as before (with seed 1 its records for `forms.h` are
+the earlier harness's, byte for byte), and its run of seed 1 agrees on all
+995,328 cases.
+
+On Graviton4 (EC2 c8g.xlarge, Ubuntu 24.04.5, Linux 7.0), with clang 18 and
+seed 1, then with GCC 14 and seed 2, 4,096 cases per form each (the two
+assemblers make the same words): 5,775,360 cases, and the model and the
+processor agree on every one.
+
+| Family | Forms | Cases | Differ |
+|---|---|---|---|
+| `aes`, `sha1`, `sha256`, `sha512`, `sha3`, `pmull`, `crc32` | 39 | 319,488 | 0 |
+| `tbl`, `neon`, `neonsat`, `fmov` | 138 | 1,130,496 | 0 |
+| `base`, `fp` | 66 | 540,672 | 0 |
+| `sve-int` | 70 | 573,440 | 0 |
+| `sve-logic` | 21 | 172,032 | 0 |
+| `sve-shift` | 44 | 360,448 | 0 |
+| `sve-perm` | 73 | 598,016 | 0 |
+| `sve-pred` | 86 | 704,512 | 0 |
+| `sve-cmp` | 28 | 229,376 | 0 |
+| `sve-reduce` | 19 | 155,648 | 0 |
+| `sve2-int` | 65 | 532,480 | 0 |
+| `sve2-bitwise` | 19 | 155,648 | 0 |
+| `sve2-pmull` | 6 | 49,152 | 0 |
+| `sve-fp` | 31 | 253,952 | 0 |
+
+The 34 instructions outside the model ran on the processor, and the model
+fails closed on each: 32 do not decode, and `BFCVT` (scalar) and `BFCVTN`
+decode as classes of floating point and AdvSIMD whose evaluation refuses them
+(`.Exception`). Every word the model decodes, SVE ones included, comes back
+from DeepMind's encoder. The model decodes SVE2.2's zeroing (`Pg/Z`) forms of
+`ABS`, `NEG`, `SXTB`, `NOT`, `CNT`, `REVB`, `RBIT`, `SQABS` and `SQNEG`,
+encodings that were unallocated before SVE2.2 added them; its decoder means
+to (it names only SVE2.2's zeroing floating point as left out), and it gates
+no instruction on a feature. Graviton4, an Armv9.0 processor, raises SIGILL
+on each. That is neither a fault of the model's semantics nor of the
+harness, but a difference of features: the model describes a later processor
+than Neoverse V2, so for code meant for Neoverse V2 an allowed-instruction
+list, not the model, must keep these out. The check does not cover SVE's
+memory instructions (contiguous, gather and scatter, first-fault and
+non-fault loads, which the model has), `MOVPRFX` (on its own, constrained
+unpredictable), half-precision floating point, or vector lengths other than
+128 bits. A run of all 748 forms takes about two minutes on Graviton4.
 
 ### Syncing again
 
@@ -500,8 +578,8 @@ on Lean 4.37.0), which this lift does not take, would bring
 
 Applied in a scratch copy with those two lines changed, it builds with Lean
 4.37.1 as it is (262 jobs, no warnings), `bv_kernel`'s tests pass, and its
-model agrees with the M1 on all 995,328 cases of the Apple silicon check
-(seed 1). Its experimental x86-64 model would come in with
+model agrees with the M1 on all 995,328 cases of the silicon check's
+`forms.h` (seed 1). Its experimental x86-64 model would come in with
 `--tree X86/Trusted --tree X86/Trusted.lean --tree X86.lean`.
 
 ## License
