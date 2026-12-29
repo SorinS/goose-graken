@@ -269,6 +269,8 @@ preprocessor takes before anything else on the line and which writes nothing. -/
 def lexLine (line : String) : Except String (List Tok) := do
   let cs := line.toList
   checkOneLine cs
+  if cs.head? == some '#' then
+    throw "a line beginning with '#', which nasm reads as cpp's line directive ('# N \"file\"'): write %line N[+M] [file] (nasm's comments begin with ';')"
   let body := stripComment cs
   match lineDirective? body with
   | some d => do let _ ← d; return []

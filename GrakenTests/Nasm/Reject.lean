@@ -8,9 +8,10 @@ meta import GrakenTests.Nasm.Support
 
 `tests/nasm/reject/nasm-refuses.asm` holds lines nasm refuses and `reader-refuses.asm` lines nasm assembles,
 silently or with a warning, whose meaning in Kraken's syntax the reader will not guess (or which Kraken
-does not have). `tools/nasm/fixtures.py` assembled each line alone, after `bits 64` and `default rel`, and
+does not have); `line.asm` holds `%line` lines the reader refuses, some of which nasm refuses and some it
+takes. `tools/nasm/fixtures.py` assembled each line alone, after `bits 64` and `default rel`, and
 recorded nasm's verdict and first message (`<name>.tsv`). The reader, in the same state, must refuse every
-line of both; the messages are shown side by side.
+line of all three; the messages are shown side by side.
 -/
 
 open Lean Meta Graken.Nasm GrakenTests.Nasm
@@ -293,3 +294,113 @@ mov rax, k1
 -/
 #guard_msgs in
 run_meta do logInfo (← rejectReport "reader-refuses" (· != "error"))
+/--
+info: line: the reader refuses all 35 lines
+%line
+  nasm: error: `%line' expects a line number
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line abc
+  nasm: error: `%line' expects a line number
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line -5
+  nasm: error: `%line' expects a line number
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line +5
+  nasm: error: `%line' expects a line number
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line+5
+  nasm: error: `%line' expects a line number
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line 5+
+  nasm: error: `%line' expects a line increment
+  reader: '%line N+M': M is a decimal number right after '+'
+%line 5+ 1
+  nasm: error: `%line' expects a line increment
+  reader: '%line N+M': M is a decimal number right after '+'
+%line 5+-1
+  nasm: error: `%line' expects a line increment
+  reader: '%line N+M': M is a decimal number right after '+'
+%line 5file
+  nasm: error: `%line' expects a line number
+  reader: '%line 5file': N and M are written in decimal digits, and a blank stands before the file name
+%line 5+0file
+  nasm: error: `%line' expects a line increment
+  reader: '%line 5+0file': N and M are written in decimal digits, and a blank stands before the file name
+%line 5.0
+  nasm: error: `%line' expects a line number
+  reader: '%line 5.0': N and M are written in decimal digits, and a blank stands before the file name
+%line 5e3
+  nasm: error: `%line' expects a line number
+  reader: '%line 5e3': N and M are written in decimal digits, and a blank stands before the file name
+%line5
+  nasm: error: label, instruction or prefix expected at start of line, found `%'
+  reader: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+% line 5
+  nasm: error: label, instruction or prefix expected at start of line, found `%'
+  reader: '%' (the preprocessor but '%line', and nasm's % and %% operators) is not supported
+#line 5
+  nasm: error: `#' expects a line number
+  reader: a line beginning with '#', which nasm reads as cpp's line directive ('# N "file"'): write %line N[+M] [file] (nasm's comments begin with ';')
+%line 0x10
+  nasm: assembles it
+  reader: '%line 0x10': N and M are written in decimal digits, and a blank stands before the file name
+%line 10h
+  nasm: assembles it
+  reader: '%line 10h': N and M are written in decimal digits, and a blank stands before the file name
+%line 1_000
+  nasm: assembles it
+  reader: '%line 1_000': N and M are written in decimal digits, and a blank stands before the file name
+%line $5
+  nasm: assembles it
+  reader: '%line' takes a line number: %line N[+M] [file], with N and M in decimal
+%line 2147483648
+  nasm: assembles it
+  reader: the line number 2147483648 of '%line' is not below 2^31 (nasm keeps it in a 32-bit int)
+%line 5+2147483648 f.goose
+  nasm: assembles it
+  reader: the increment 2147483648 of '%line' is not below 2^31 (nasm keeps it in a 32-bit int)
+%line 99999999999999999999999
+  nasm: warning: numeric constant 99999999999999999999999 does not fit in 64 bits [-w+number-overflow]
+  reader: the line number 99999999999999999999999 of '%line' is not below 2^31 (nasm keeps it in a 32-bit int)
+%line 5-1
+  nasm: assembles it
+  reader: '%line N-M', a negative increment, is not supported (nasm takes it): %line N[+M] [file], with N and M in decimal
+%line 5 +1
+  nasm: assembles it
+  reader: nasm takes '+1' as the file name of '%line': write the increment right after the line number (%line N+M), or quote a name that begins with '+'
+%line 5 -1
+  nasm: assembles it
+  reader: nasm takes '-1' as the file name of '%line': write the increment right after the line number (%line N+M), or quote a name that begins with '-'
+%line 5"f.goose"
+  nasm: assembles it
+  reader: '%line 5"f.goose"': N and M are written in decimal digits, and a blank stands before the file name
+%line 5 "abc
+  nasm: warning: unterminated string (missing `"') [-w+pp-open-string]
+  reader: the file name "abc of '%line' is not closed
+%line 5 ''
+  nasm: assembles it
+  reader: the file name of '%line' is empty
+%line 5 "f.goose" 1 3
+  nasm: assembles it
+  reader: nothing may follow the quoted file name of '%line' (nasm ignores it, as it ignores gcc's flags there)
+%line 5 `f.goose`
+  nasm: assembles it
+  reader: backquoted strings are not supported: quote the file name of '%line' with ' or "
+%line 5 a'b.goose
+  nasm: warning: unterminated string (missing `'') [-w+pp-open-string]
+  reader: the unquoted file name a'b.goose of '%line' holds a quote, a backquote or '%', where nasm reads a string or the preprocessor: quote the name with ' or "
+%line 5 a%b.goose
+  nasm: assembles it
+  reader: the unquoted file name a%b.goose of '%line' holds a quote, a backquote or '%', where nasm reads a string or the preprocessor: quote the name with ' or "
+%line 5 café.goose
+  nasm: assembles it
+  reader: only printable ASCII in a '%line' line
+%line 5 f.goose\
+  nasm: assembles it
+  reader: the line ends in '\', which joins the next line to it in nasm, even to a comment: the reader reads one line at a time
+# 5 "f.goose"
+  nasm: assembles it
+  reader: a line beginning with '#', which nasm reads as cpp's line directive ('# N "file"'): write %line N[+M] [file] (nasm's comments begin with ';')
+-/
+#guard_msgs in
+run_meta do logInfo (← rejectReport "line" (fun _ => true))
