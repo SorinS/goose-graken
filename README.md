@@ -469,9 +469,16 @@ its name, or as `--map` says) or gone, the Lean and Markdown files COMMIT adds
 to the directories Graken takes whole (`AsmCore/`, `Arm64/Trusted/`, and each
 `--tree`), and COMMIT's toolchain. Without `--apply` it changes nothing; with
 it, it writes COMMIT's files and the MANIFEST and lists the imports no file
-here provides. Then `lake build`, the changes Lean 4.37.1 needs (marked as
-NOTICE says), NOTICE, README, the lakefile's globs for moved modules, and a
-commit.
+here provides. Then `tools/deepmind/review.sh`, the review these files had
+before Graken first built them: Google's header on every Lean file, no other
+notice, no mention of the AGPL, and every line that can act when Lean
+elaborates the files (`initialize`, `IO`, processes, new syntax and
+elaborators, `#eval`, `unsafe`, `native_decide`, ...) listed to be read; at
+`af5086ea` those are the `ascii!` macros, `file_bytes%` and `include_bytes%`
+(above), the test file's tactic macros, and `bv_kernel`'s two `initialize`s
+and its run of cadical. Then `lake build`, the changes Lean 4.37.1 needs
+(marked as NOTICE says), NOTICE, README, the lakefile's globs for moved
+modules, and a commit.
 
 DeepMind's open pull request #27 (head `ebc9f66a`, 2026-12-26, engine v0.96.3
 on Lean 4.37.0), which this lift does not take, would bring

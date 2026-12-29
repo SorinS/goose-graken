@@ -207,10 +207,11 @@ hold text adapted from the projects above, and say so in their header:
                             AppleEval.lean, check.sh), Graken's own; it
                             runs DeepMind's model through its decode and
                             execInstPure, and quotes nothing of it.
-  tools/deepmind/sync.sh, tools/deepmind/MANIFEST
+  tools/deepmind/sync.sh, tools/deepmind/MANIFEST, tools/deepmind/review.sh
                             bring another export of DeepMind's
-                            repository in; the MANIFEST names each file
-                            copied from it, its path there and its blob.
+                            repository in, and review it; the MANIFEST
+                            names each file copied from it, its path
+                            there and its blob.
 
 Among Graken's own files, some stand beside Kraken's and Doppio's in their
 directories: Kraken/X64/Aes.lean, Sha1.lean, Gfni.lean, Bits.lean,
