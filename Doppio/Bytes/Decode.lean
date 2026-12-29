@@ -2,7 +2,8 @@
 -- opcode maps 0F 38 and 0F 3A, VEX, and the rows of the SSE2 to SSE4.2 integer instructions, AES, PCLMULQDQ,
 -- SHA, GFNI, CRC32, POPCNT, LZCNT, TZCNT, ADX, BMI1 and BMI2, and of the AVX and AVX2 forms of the vector ones
 -- (with VAES and VPCLMULQDQ), after Doppio's rows; and among Doppio's rows, the rest of the shift and rotate
--- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3) and movsx (0F BE, 0F BF).
+-- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3), movsx (0F BE, 0F BF), and the rows of the
+-- allowed list's other integer instructions: inc and dec of bytes (FE), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -34,8 +35,10 @@ not occur:
   of bytes, but `/6`, which Intel's map leaves blank.
 
 (Graken) Among Doppio's rows, Graken's rows of the shift and rotate group (above) and of `movsx` (`0F BE`, `0F BF`),
-which goose-goose's code uses, read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
-(`8D`), against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
+which goose-goose's code uses, and those of the allowed list's other integer instructions: `inc` and `dec` of bytes
+(`FE /0`, `/1`), `nop` (`90`), `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do.
+`tools/decoder/crosscheck.py` checks them, and `lea` (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU
+objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
 opcode maps `0F 38` and `0F 3A`, and VEX (`C4` and two bytes, `C5` and one), for the SSE2 to SSE4.2 integer
@@ -280,6 +283,10 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       match m with
       | .mem a => ok (.lea (reg p v r) a) rest
       | .reg _ => none
+  -- (Graken) 90  nop, without REX.B: Intel's alias of nop also with REX.W, and not `xchg eax, eax`, whose 32 bits would
+  -- clear the upper half of rax (that is `87 C0`). `66 90` falls to Doppio's test of 66 (llvm-mc reads nop, GNU objdump
+  -- `xchg %ax,%ax`) and `F3 90`, pause, to its test of F3.
+  | 0x90 => if p.b = 0 then ok (w := .W64) .nop bs else none
   -- A8  test al, Ib        A9  test ax/eax/rax, Iz
   | 0xA8 => (imm 1 .W8 bs).bind fun (i, rest) => ok (.test (.reg (reg p .W8 0)) (.imm i)) rest
   | 0xA9 => (imm p.immBytes v bs).bind fun (i, rest) => ok (.test (.reg (reg p v 0)) (.imm i)) rest
@@ -319,6 +326,15 @@ def row (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       | 3 => ok (.neg (rmAt p v m)) rest
       | 4 => ok (.mul (rmAt p v m)) rest
       | 6 => ok (.div (rmAt p v m)) rest
+      | _ => none
+  -- (Graken) FC  cld        FD  std
+  | 0xFC => ok (w := .W64) .cld bs
+  | 0xFD => ok (w := .W64) .std bs
+  -- (Graken) FE /0  inc Eb        /1  dec Eb  (/2 to /7 are blank in Intel's map)
+  | 0xFE => (modrm p bs).bind fun (k, m, rest) =>
+      match k % 8 with
+      | 0 => ok (.inc (rmAt p .W8 m)) rest
+      | 1 => ok (.dec (rmAt p .W8 m)) rest
       | _ => none
   -- FF /0  inc Ev        /1  dec Ev        /6  push Ev (64 bits wide without REX.W)
   | 0xFF => (modrm p bs).bind fun (k, m, rest) =>

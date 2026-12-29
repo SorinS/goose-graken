@@ -168,6 +168,13 @@ section 4(b)):
                             D0 and D2 of bytes; and movsx, the rows 0F BE and
                             0F BF. Doppio's other rows are unchanged
 
+Then, for the allowed list's other integer instructions, from Doppio (Apache
+2.0, section 4(b)):
+
+  Doppio/Bytes/Decode.lean  among Doppio's rows, rows for inc and dec of
+                            bytes (FE), nop (90), cld (FC) and std (FD).
+                            Doppio's other rows are unchanged
+
 
 Graken's own files
 

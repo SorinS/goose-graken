@@ -10,3 +10,4 @@ default rel
     test rax, [rdi]           ; divergent: test r, m has one encoding, test m, r
     xchg rbx, rcx             ; divergent: nasm puts the first register in ModRM.reg, xchg rcx, rbx
     imul rax, 3               ; divergent: nasm writes imul rax, rax, 3
+    xchg rax, rax             ; divergent: nasm writes 48 90, which is nop (90 is nop at any operand size but with REX.B)

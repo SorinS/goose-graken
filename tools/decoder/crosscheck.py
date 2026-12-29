@@ -49,6 +49,12 @@ ROWS = {
 }
 PREFIXES = [[], [0x66], [0x40], [0x41], [0x42], [0x44], [0x48], [0x49], [0x4C], [0x4F],
             [0x66, 0x41], [0x66, 0x48], [0xF2], [0xF3], [0x67]]
+# every REX byte, for the rows without ModRM (their bits but W and B name nothing there)
+REXES = [[b] for b in range(0x40, 0x50)]
+ROWS.update({
+    "FE": row([0xFE]), "90": row([0x90], modrm=False, more=REXES), "FC": row([0xFC], modrm=False, more=REXES),
+    "FD": row([0xFD], modrm=False, more=REXES),
+})
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base
 SIBS = [0x24, 0x25, 0x63, 0xBD, 0xF8]
@@ -100,9 +106,10 @@ def cases(name):
     spec = ROWS[name]
     op = spec["op"]
     out = []
+    prefix_sets = PREFIXES + [m for m in spec["more"] if m not in PREFIXES]
     if not spec["modrm"]:
         ops = [op[:-1] + [op[-1] + r] for r in range(8)] if spec["plus_r"] else [op]
-        for pre in PREFIXES + spec["more"]:
+        for pre in prefix_sets:
             for o in ops:
                 if spec["rel"]:
                     out += [(pre + o + [d], len(pre)) for d in range(256)]
@@ -110,7 +117,7 @@ def cases(name):
                 n = imm_size(spec, pre, 0)
                 out += [(pre + o + le(v, n), len(pre)) for v in (EDGES[n] if n else [0])]
         return out
-    for pre in PREFIXES + spec["more"]:
+    for pre in prefix_sets:
         for modrm in range(256):
             n = imm_size(spec, pre, modrm >> 3 & 7)
             for tail in operand_bytes(modrm):
@@ -269,6 +276,8 @@ def reason(row, bs, npre, llvm, gnu):
     pre, after = bs[:npre], bs[npre + len(spec["op"]):]
     k = after[0] >> 3 & 7 if spec["modrm"] else None
     mod = after[0] >> 6 if spec["modrm"] else None
+    if row == "90" and 0xF3 in pre:
+        return "F3 90: pause"
     if 0xF2 in pre or 0xF3 in pre:
         return "F2 or F3 before it (rep, repne)"
     if 0x67 in pre:
@@ -277,7 +286,7 @@ def reason(row, bs, npre, llvm, gnu):
         return "/6, blank in Intel's map (AMD's second shl)"
     if 0x66 in pre and rex_w(pre):
         return "66 with REX.W (REX.W wins)"
-    if 0x66 in pre and row in ("C0", "D0", "D2"):
+    if 0x66 in pre and row in ("C0", "D0", "D2", "FE"):
         return "66 before an operation on bytes"
     if 0x66 in pre and row == "0FBF":
         return "66 0F BF (movsx of a word to a word)"
@@ -289,6 +298,12 @@ def reason(row, bs, npre, llvm, gnu):
         return "FF /2, /4: call and jmp through r/m64, not in the table"
     if row == "FF" and k == 6 and 0x66 in pre:
         return "66 before push (16 bits)"
+    if row == "90" and any(0x40 <= b < 0x50 and b & 1 for b in pre):
+        return "90 with REX.B: xchg of r8 and rax, not in the table"
+    if row == "90" and 0x66 in pre:
+        return "66 90 (llvm-mc reads nop, objdump xchg %ax,%ax)"
+    if row in ("FC", "FD") and 0x66 in pre:
+        return "66 before cld or std"
     return "other"
 
 

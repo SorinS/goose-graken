@@ -160,13 +160,14 @@ info: programs: 148 instructions read as the decoder reads nasm's bytes, 5 lines
 run_meta do logInfo (← checkFixture "programs")
 /--
 info: divergent: 0 instructions read as the decoder reads nasm's bytes
- divergent, as marked (6):
+ divergent, as marked (7):
   lea rax, [rbx*2]  ->  lea rax, [rbx+rbx*1+0]
   lea rax, [rbx*1]  ->  lea rax, [rbx+0]
   lea rax, [rbx*2+8]  ->  lea rax, [rbx+rbx*1+8]
   test rax, [rdi]  ->  test QWORD PTR [rdi+0], rax
   xchg rbx, rcx  ->  xchg rcx, rbx
   imul rax, 3  ->  imul rax, rax, 3
+  xchg rax, rax  ->  nop
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent")
@@ -180,8 +181,8 @@ info: divergent-ox: 6 instructions read as the decoder reads nasm's bytes
 #guard_msgs in
 run_meta do logInfo (← checkFixture "divergent-ox")
 /--
-info: forms: 1379 instructions read as the decoder reads nasm's bytes
- not in the decoder's table: 146 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, cld, dec ×2, div, idiv ×7, imul ×8, inc ×2, jrcxz, mov, movsb, movsd, movsq, movsw, mul ×2, neg ×2, nop, not ×2, pop, push, rep ×8, shld ×12, shrd ×12, std, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
+info: forms: 1386 instructions read as the decoder reads nasm's bytes
+ not in the decoder's table: 139 lines: bsf ×6, bt ×12, btc ×12, btr ×12, bts ×12, div, idiv ×7, imul ×8, jrcxz, mov, movsb, movsd, movsq, movsw, mul ×2, neg ×2, not ×2, pop, push, rep ×8, shld ×12, shrd ×12, stosb, stosd, stosq, stosw, vpermi2b ×4, vpermi2w ×4, vprorq ×4, vpsrld ×2, xchg ×5
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "forms")
@@ -190,6 +191,11 @@ info: shifts: 179 instructions read as the decoder reads nasm's bytes
 -/
 #guard_msgs in
 run_meta do logInfo (← checkFixture "shifts")
+/--
+info: integer: 56 instructions read as the decoder reads nasm's bytes
+-/
+#guard_msgs in
+run_meta do logInfo (← checkFixture "integer")
 /--
 info: goose-goose: 638 instructions read as the decoder reads nasm's bytes
 -/
