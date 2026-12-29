@@ -1,6 +1,9 @@
-# Graken: lake build of every library and executable, and Kraken's own tests:
-# its x86-64 and AArch64 test programs run in Kraken's semantics against the
-# processor, Intel SDE and QEMU, and its differential fuzzers. The test jobs
+# Graken: lake build of every library and executable, among them DeepMind's
+# AArch64 model and its instruction tests and bv_kernel's (the Apple silicon
+# check's evaluator is built, not run: it needs a Mac with Apple silicon), and
+# Kraken's own tests: its x86-64 and AArch64 test programs run in Kraken's
+# semantics against the processor, Intel SDE and QEMU, and its differential
+# fuzzers. The test jobs
 # are Kraken's (lean_action_ci.yml at f354d1e3), with elan installed as
 # goose-lean's asm workflow installs it, in place of lean-action, and each
 # builds only the runners its tests use.
@@ -23,6 +26,7 @@ jobs:
           sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: lake build
+      - run: lake build dm_apple_eval
 
   x64-asm-tests:
     name: X64 ASM tests (native and Intel SDE)

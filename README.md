@@ -64,7 +64,7 @@ AT&T assembly as Intel syntax.
 ## Building
 
 ```bash
-lake build              # every library and executable
+lake build              # every library and executable but dm_apple_eval (below)
 ```
 
 The toolchain is `leanprover/lean4:v4.37.1` (`lean-toolchain`); with elan
@@ -97,7 +97,7 @@ python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed
 ```
 
 CI (`.github/workflows/ci.yml`) runs `lake build` and all four on
-ubuntu-latest.
+ubuntu-latest, and builds `dm_apple_eval`.
 
 ## NASM
 
