@@ -20,6 +20,12 @@ into tokens. Numbers are read as nasm 3.02 reads them:
 refused. `'...'` and `"..."` are character constants of at most eight characters, little-endian, as in
 nasm. Identifiers are what Kraken's own parser takes as a label, `[A-Za-z_.][A-Za-z0-9_.]*`, so that every
 name the reader gives has an AT&T spelling.
+
+The reader's lines are the text between line feeds, and each must be one line to nasm as well, or nasm
+would read other instructions than the reader does. So `lexLine` refuses a line that ends in `\`, which
+nasm (and goose-asm) joins to the next line before removing comments, so that a comment's `\` takes the
+next line into the comment; and a line with a carriage return, a NUL or a ^Z, at each of which nasm 3.02
+ends a line (its `line_from_file`).
 -/
 
 @[expose] public section
@@ -147,8 +153,19 @@ where
         else if c.toNat > 127 || c.toNat < 32 then throw "only printable ASCII is allowed"
         else throw s!"unexpected character '{c}'"
 
+/-- A line of the text (what stands between two line feeds) that is one line to nasm as well, or why
+not: nasm joins the next line to a line ending in `\`, even to a comment, and ends a line at a carriage
+return, a NUL or a ^Z. -/
+def checkOneLine (cs : List Char) : Except String Unit := do
+  if cs.any (fun c => c == '\r' || c == '\x00' || c == '\x1a') then
+    throw "a carriage return, NUL or ^Z, at which nasm ends a line (the reader's lines end at line feeds only)"
+  if cs.getLast? == some '\\' then
+    throw "the line ends in '\\', which joins the next line to it in nasm, even to a comment: the reader reads one line at a time"
+
 /-- The tokens of a line of NASM text, its comment removed. -/
-def lexLine (line : String) : Except String (List Tok) :=
-  tokenize (stripComment line.toList)
+def lexLine (line : String) : Except String (List Tok) := do
+  let cs := line.toList
+  checkOneLine cs
+  tokenize (stripComment cs)
 
 end Graken.Nasm
