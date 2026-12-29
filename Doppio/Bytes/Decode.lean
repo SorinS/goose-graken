@@ -4,7 +4,7 @@
 -- (with VAES and VPCLMULQDQ), after Doppio's rows; and among Doppio's rows, the rest of the shift and rotate
 -- group (the rows C0, D0 and D2, and the rotates of C1, D1 and D3), movsx (0F BE, 0F BF), and the rows of the
 -- allowed list's other integer instructions: inc and dec of bytes (FE), the other operations of one operand of
--- group 3 (F6 /2 to /7, F7 /5 and /7), nop (90), cld (FC) and std (FD).
+-- group 3 (F6 /2 to /7, F7 /5 and /7), the bit tests (0F A3, AB, B3, BB, BA), nop (90), cld (FC) and std (FD).
 module
 
 public import Kraken.X64.Syntax
@@ -38,8 +38,9 @@ not occur:
 (Graken) Among Doppio's rows, Graken's rows of the shift and rotate group (above) and of `movsx` (`0F BE`, `0F BF`),
 which goose-goose's code uses, and those of the allowed list's other integer instructions: `inc` and `dec` of bytes
 (`FE /0`, `/1`); `not`, `neg`, `mul`, `imul`, `div` and `idiv` of bytes (`F6 /2` to `/7`) and `imul` and `idiv` of
-one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map leaves blank; `nop` (`90`), `cld`
-(`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
+one operand (`F7 /5`, `/7`), the rest of group 3 but its `/1`, which Intel's map leaves blank; the bit tests `bt`,
+`bts`, `btr` and `btc` of 16, 32 and 64 bits, by a register (`0F A3`, `AB`, `B3`, `BB`) or an immediate byte
+(`0F BA /4` to `/7`); `nop` (`90`), `cld` (`FC`) and `std` (`FD`). They read the prefixes as Doppio's do. `tools/decoder/crosscheck.py` checks them, and `lea`
 (`8D`) and `FF`, against two disassemblers, llvm-mc and GNU objdump, at every ModRM byte under 15 prefix sets.
 
 (Graken) And Graken's rows, after Doppio's, from the same manuals: the mandatory prefixes `66`, `F2` and `F3`, the
@@ -380,6 +381,21 @@ def row0F (p : Prefixes) (op : Nat) (bs : List Nat) : Out :=
       match m with
       | .mem a => if k % 8 = 1 then ok (w := .W64) (.prefetch .t0 a) rest else none
       | .reg _ => none
+  -- (Graken) 0F A3  bt Ev, Gv        0F AB  bts Ev, Gv        0F B3  btr Ev, Gv        0F BB  btc Ev, Gv
+  | 0xA3 => (modrm p bs).bind fun (r, m, rest) => ok (.bt (rmAt p v m) (.regOrMem (.reg (reg p v r)))) rest
+  | 0xAB => (modrm p bs).bind fun (r, m, rest) => ok (.bts (rmAt p v m) (.regOrMem (.reg (reg p v r)))) rest
+  | 0xB3 => (modrm p bs).bind fun (r, m, rest) => ok (.btr (rmAt p v m) (.regOrMem (.reg (reg p v r)))) rest
+  | 0xBB => (modrm p bs).bind fun (r, m, rest) => ok (.btc (rmAt p v m) (.regOrMem (.reg (reg p v r)))) rest
+  -- (Graken) 0F BA /4  bt Ev, Ib        /5  bts Ev, Ib        /6  btr Ev, Ib        /7  btc Ev, Ib (/0 to /3 are blank in
+  -- Intel's map). The immediate is a byte, `0..255`: the processor takes the bit offset modulo the width, and so does
+  -- Kraken's semantics (`bitTest`)
+  | 0xBA => (modrm p bs).bind fun (k, m, rest) => (imm 1 .W8 rest).bind fun (i, rest) =>
+      match k % 8 with
+      | 4 => ok (.bt (rmAt p v m) (.imm i)) rest
+      | 5 => ok (.bts (rmAt p v m) (.imm i)) rest
+      | 6 => ok (.btr (rmAt p v m) (.imm i)) rest
+      | 7 => ok (.btc (rmAt p v m) (.imm i)) rest
+      | _ => none
   -- 0F AF  imul Gv, Ev
   | 0xAF => (modrm p bs).bind fun (r, m, rest) => ok (.imul none (.reg (reg p v r)) (.regOrMem (rmAt p v m))) rest
   -- 0F B6  movzx Gv, Eb        0F B7  movzx Gv, Ew

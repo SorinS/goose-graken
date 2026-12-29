@@ -55,6 +55,8 @@ ROWS.update({
     "FE": row([0xFE]), "90": row([0x90], modrm=False, more=REXES), "FC": row([0xFC], modrm=False, more=REXES),
     "FD": row([0xFD], modrm=False, more=REXES),
     "F6": row([0xF6], {0: 1}), "F7": row([0xF7], {0: "z"}),
+    "0FA3": row([0x0F, 0xA3]), "0FAB": row([0x0F, 0xAB]), "0FB3": row([0x0F, 0xB3]), "0FBB": row([0x0F, 0xBB]),
+    "0FBA": row([0x0F, 0xBA], 1),
 })
 # SIB: no index (100) under a base rsp; no base (101) and no index, disp32 alone at mod 00; no index
 # with a scale; an index without a base at mod 00 (lea eax, [rdi*4+disp32]); index and base

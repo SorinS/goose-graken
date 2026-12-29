@@ -3,7 +3,8 @@
 ; 32 and 64 (FF /0, /1), of registers (ah and bh, and with REX dil, spl and r8 to r15) and of memory,
 ; RIP-relative (to L, before them) and absolute among them; nop, cld and std (90, FC, FD); not, neg,
 ; mul, imul, div and idiv of bytes (F6 /2 to /7), and imul and idiv of one operand at 16, 32 and 64 bits
-; (F7 /5, /7).
+; (F7 /5, /7); bt, bts, btr and btc at 16, 32 and 64 bits by a register (0F A3, AB, B3, BB) and by an
+; immediate byte, 0 to 255 (0F BA /4 to /7), RIP-relative with the immediate after the displacement.
 bits 64
 default rel
 L:
@@ -107,3 +108,55 @@ group3:
     idiv rcx
     idiv r14
     idiv qword [rdi+rsi*8]
+bit_tests:
+    bt ax, bx
+    bt r9w, ax
+    bt word [rdi], cx
+    bt word [rel L], r10w
+    bt ax, 15
+    bt word [rsi+2], 200
+    bt eax, ebx
+    bt r12d, esi
+    bt dword [rdi+rsi*4+8], eax
+    bt dword [rel L], r11d
+    bt eax, 31
+    bt dword [rbx], 255
+    bt rax, rbx
+    bt r13, r14
+    bt qword [rsp], rax
+    bt qword [rel L], r8
+    bt rax, 63
+    bt qword [rel L], 128
+    bts cx, dx
+    bts word [rbp+8], si
+    bts dx, 9
+    bts ecx, edx
+    bts dword [rel L], edi
+    bts r8d, 0
+    bts dword [rel L], 31
+    bts rcx, rdx
+    bts qword [r12], r15
+    bts rdx, 64
+    bts qword [rax+rbx*2], 200
+    btr bx, si
+    btr word [rel L], di
+    btr si, 255
+    btr ebx, esi
+    btr dword [rdi], r9d
+    btr r10d, 17
+    btr dword [r13+0x100], 1
+    btr rbx, rsi
+    btr qword [rel L], rcx
+    btr r11, 33
+    btr qword [rdi], 7
+    btc di, bp
+    btc word [rbx], ax
+    btc bp, 3
+    btc edi, ebp
+    btc dword [rsi+rdi], ecx
+    btc esp, 100
+    btc dword [rel L], 8
+    btc rdi, rbp
+    btc qword [rel L], r10
+    btc r14, 62
+    btc qword [rsp+16], 127
