@@ -151,20 +151,21 @@ theorem wpS_sseCnt {asz : Width} {w v : AvxWidth} {op : AvxOperation w} {dst : A
 /-! ## Narrow sources
 
 `pmovzx`, `pmovsx` and `vpbroadcast` read the low `k` bits of an xmm register or `k` bits of memory
-(`AvxRegOrMem.interpPart`). -/
+(`AvxRegOrMem.interpPart`), zero-extended to 256 bits. -/
 
 /-- Reading `k` bits of the xmm-or-memory operand `o` (`AvxRegOrMem.interpPart`) in `s`, with memory satisfying
-`M`, gives `v` (the whole register, or the bits of memory zero-extended) and leaves the state as it is. -/
+`M`, gives `v` (the whole register, or the bits of memory, zero-extended to 256 bits) and leaves the state as it
+is. -/
 def AvxPartRdM (asz : Width) (s : MachineData) (M : DataMem → Prop) (o : AvxRegOrMem .W128) (k : Nat)
-    (v : BitVec 128) : Prop :=
-  ∀ m, M m → ∀ (p : Std.Rco Int64) (ret : BitVec 128 → MachineData → Effects) (post : MachineState → Prop),
+    (v : BitVec 256) : Prop :=
+  ∀ m, M m → ∀ (p : Std.Rco Int64) (ret : BitVec 256 → MachineData → Effects) (post : MachineState → Prop),
     (ret v { s with dmem := m }).AllC post →
     (@AvxRegOrMem.interpPart _ ⟨asz⟩ o k { s with dmem := m } p ret).AllC post
 
 namespace AvxPartRdM
 
 @[xside] theorem xmm {asz : Width} {s : MachineData} {M : DataMem → Prop} {r : RegMm} {k : Nat} :
-    AvxPartRdM asz s M (.avx (.xmm r)) k ((s.zmms.get512 r).setWidth 128) := by
+    AvxPartRdM asz s M (.avx (.xmm r)) k (((s.zmms.get512 r).setWidth 128).zeroExtend 256) := by
   intro m _ p ret post hk
   simp only [AvxRegOrMem.interpPart, RegZmms.get, AvxReg.base, AvxWidth.bits, take_eq_setWidth]
   exact hk
@@ -173,7 +174,7 @@ namespace AvxPartRdM
 @[xside] theorem mem {s : MachineData} {M : DataMem → Prop} {a : AddrExpr} {ea : BitVec 64} {w : Width}
     {k : Nat} {v : w.type} (hk : k = w.bits) (ha : AddrEq s.regs a ea) (hM : MemRd M ea w v)
     (hr : RdOK ea w.bytes) :
-    AvxPartRdM .W64 s M (.mem a) k (v.zeroExtend 128) := by
+    AvxPartRdM .W64 s M (.mem a) k (v.zeroExtend 256) := by
   subst hk
   intro m hm p ret post hkk
   have hea : (@AddrExpr.interp _ ⟨.W64⟩ a ({ s with dmem := m } : MachineData).regs p).zeroExtend 64
@@ -189,7 +190,7 @@ namespace AvxPartRdM
 /-- 128 bits of memory, without the alignment check. -/
 @[xside] theorem mem128 {s : MachineData} {M : DataMem → Prop} {a : AddrExpr} {ea : BitVec 64} {v : BitVec 128}
     (ha : AddrEq s.regs a ea) (hM : MemRdA M ea .W128 v) (hr : RdOK ea 16) :
-    AvxPartRdM .W64 s M (.mem a) 128 v := by
+    AvxPartRdM .W64 s M (.mem a) 128 (v.zeroExtend 256) := by
   intro m hm p ret post hkk
   have hea : (@AddrExpr.interp _ ⟨.W64⟩ a ({ s with dmem := m } : MachineData).regs p).zeroExtend 64
       = ea := ha p
@@ -660,7 +661,7 @@ constant `c`. -/
 
 /-- `pmovzx* src, dst`: the low lanes of `n` bits of `src` zero-extended to `m` bits. -/
 @[xrule] theorem wpS_pmovzx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
-    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    {b : BitVec 256} {s' : MachineData} {M' : DataMem → Prop}
     (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
     (hw : AvxWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits false b) s' M') (h : wpS rest Q E s' M') :
     wpS (.instr (.avx asz w (.pmovzx n m dst src)) :: rest) Q E s M := by
@@ -671,7 +672,7 @@ constant `c`. -/
 
 /-- `pmovsx* src, dst`: the low lanes of `n` bits of `src` sign-extended to `m` bits. -/
 @[xrule] theorem wpS_pmovsx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
-    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    {b : BitVec 256} {s' : MachineData} {M' : DataMem → Prop}
     (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
     (hw : AvxWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits true b) s' M') (h : wpS rest Q E s' M') :
     wpS (.instr (.avx asz w (.pmovsx n m dst src)) :: rest) Q E s M := by
@@ -1295,7 +1296,7 @@ set. -/
 
 /-- `vpmovzx* src, dst`: the low lanes of `n` bits of `src` zero-extended to `m` bits. -/
 @[xrule] theorem wpS_vpmovzx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
-    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    {b : BitVec 256} {s' : MachineData} {M' : DataMem → Prop}
     (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
     (hw : AvxVexWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits false b) s' M') (h : wpS rest Q E s' M') :
     wpS (.instr (.avx asz w (.vpmovzx n m dst src)) :: rest) Q E s M := by
@@ -1306,7 +1307,7 @@ set. -/
 
 /-- `vpmovsx* src, dst`: the low lanes of `n` bits of `src` sign-extended to `m` bits. -/
 @[xrule] theorem wpS_vpmovsx {asz : Width} {w : AvxWidth} {n m : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
-    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    {b : BitVec 256} {s' : MachineData} {M' : DataMem → Prop}
     (hb : AvxPartRdM asz s M src (w.bits / m.bits * n.bits) b)
     (hw : AvxVexWrM asz s M dst false (BitVec.extendLanes w.bits n.bits m.bits true b) s' M') (h : wpS rest Q E s' M') :
     wpS (.instr (.avx asz w (.vpmovsx n m dst src)) :: rest) Q E s M := by
@@ -1317,7 +1318,7 @@ set. -/
 
 /-- `vpbroadcast* src, dst`: the low lane of `n` bits of `src` in every lane. -/
 @[xrule] theorem wpS_vpbroadcast {asz : Width} {w : AvxWidth} {n : Width} {dst : AvxDst w} {src : AvxRegOrMem .W128}
-    {b : BitVec 128} {s' : MachineData} {M' : DataMem → Prop}
+    {b : BitVec 256} {s' : MachineData} {M' : DataMem → Prop}
     (hb : AvxPartRdM asz s M src n.bits b)
     (hw : AvxVexWrM asz s M dst false (BitVec.ofLanes w.bits n.bits fun _ => b.lane n.bits 0) s' M')
     (h : wpS rest Q E s' M') :

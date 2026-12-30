@@ -42,7 +42,7 @@ theorem AvxRegOrMem.interp_mono {w} [AddressSize] (o : AvxRegOrMem w)
 
 theorem AvxRegOrMem.interpPart_mono [AddressSize] (o : AvxRegOrMem .W128) (k : Nat)
     (hb : ∀ l ∈ o.usedLabels, (L₁.label? l).isSome) (s : MachineData) (p : Std.Rco Int64)
-    (ret : BitVec 128 → MachineData → Effects) :
+    (ret : BitVec 256 → MachineData → Effects) :
     @AvxRegOrMem.interpPart L₁ _ o k s p ret = @AvxRegOrMem.interpPart L₂ _ o k s p ret := by
   cases o with
   | avx => rfl

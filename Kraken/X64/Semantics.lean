@@ -337,13 +337,13 @@ match o with
   | .mem a => s.loadAvx ((a.interp s.regs p).zeroExtend _) w ret checkAlign
 
 /-- The source of an instruction that uses the low `k` bits of an xmm register or `k` bits of memory
-(`pmovzx`, `pmovsx`, `vpbroadcast`): the register's value, or the `k` bits of memory (8, 16, 32, 64, else
-128) zero-extended. A memory source reads no more bytes than the instruction uses, without an alignment
-check. -/
+(`pmovzx`, `pmovsx`, `vpbroadcast`), zero-extended to 256 bits: the register's value, or the `k` bits of
+memory (8, 16, 32, 64, 128, else 256: a zmm destination from lanes of half its width, `vpmovzxdq m256,
+%zmm`). A memory source reads no more bytes than the instruction uses, without an alignment check. -/
 def AvxRegOrMem.interpPart [Labels] [AddressSize] (o : AvxRegOrMem .W128) (k : Nat) (s : MachineData)
-    (p : Std.Rco Int64) (ret : BitVec 128 → MachineData → Effects) : Effects :=
+    (p : Std.Rco Int64) (ret : BitVec 256 → MachineData → Effects) : Effects :=
   match o with
-  | .avx r => ret (s.zmms.get r) s
+  | .avx r => ret ((s.zmms.get r).zeroExtend _) s
   | .mem a =>
     let addr := (a.interp s.regs p).zeroExtend 64
     match k with
@@ -351,7 +351,8 @@ def AvxRegOrMem.interpPart [Labels] [AddressSize] (o : AvxRegOrMem .W128) (k : N
     | 16 => s.load addr .W16 (fun v s => ret (v.zeroExtend _) s)
     | 32 => s.load addr .W32 (fun v s => ret (v.zeroExtend _) s)
     | 64 => s.load addr .W64 (fun v s => ret (v.zeroExtend _) s)
-    | _ => s.loadAvx addr .W128 ret
+    | 128 => s.loadAvx addr .W128 (fun v s => ret (v.zeroExtend _) s)
+    | _ => s.loadAvx addr .W256 ret
 
 @[kstep]
 def MachineData.setReg (s : MachineData) {w} (r : Reg w) (v : w.type) : MachineData :=

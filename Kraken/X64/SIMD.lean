@@ -278,8 +278,9 @@ def _root_.BitVec.blendBytes {w : Nat} (a b mask : BitVec w) : BitVec w :=
   BitVec.ofLanes w 8 fun i => if (mask.lane 8 i).msb then b.lane 8 i else a.lane 8 i
 
 /-- The low lanes of `n` bits of `src` zero- or sign-extended to lanes of `m` bits, as many as `w` bits
-hold (`pmovzx`, `pmovsx`). -/
-def _root_.BitVec.extendLanes (w : Nat) (n m : Nat) (signed : Bool) (src : BitVec 128) : BitVec w :=
+hold (`pmovzx`, `pmovsx`). The lanes span the low `w / m * n` bits of `src`: up to 128 for an xmm or ymm
+destination, 256 for a zmm destination from lanes of half its width (`vpmovzxdq m256, %zmm`). -/
+def _root_.BitVec.extendLanes (w : Nat) (n m : Nat) (signed : Bool) (src : BitVec 256) : BitVec w :=
   BitVec.ofLanes w m fun i => let x := src.lane n i; if signed then x.signExtend m else x.zeroExtend m
 
 /-- `a` with lane `i` of `c` bits replaced by `v` (`pinsr`). -/

@@ -219,9 +219,10 @@ def corpusTexts : IO (List (String × String)) := do
   return (out.qsort (·.1 < ·.1)).toList
 
 /--
-info: Kraken's hardware corpus: 188 of 190 read the same
+info: Kraken's hardware corpus: 188 of 191 read the same
   reader-refuses: Kraken/X64/Test/asm/test_addb_imm_truncate.S: line 2: the immediate 65280 does not fit 8 bits
   no-nasm: Kraken/X64/Test/asm/test_rip_offset.S: a numeric RIP-relative displacement: nasm has no rip register, and [rel n] is absolute
+  reader-refuses: Kraken/X64/Test/asm/test_vpmovx_zmm.S: line 16: 'vpmovzxbw' (VEX only) takes xmm0..xmm15 and ymm0..ymm15, not zmm0
 -/
 #guard_msgs in
 run_meta do report "Kraken's hardware corpus" (← corpusTexts)

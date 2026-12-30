@@ -93,10 +93,14 @@ private def at0x1008 : AvxRegOrMem .W128 := .mem { base := none, idx := none, di
   0xff_00_ff_00_ff_00_ff_00_ff_00_ff_00_ff_00_ff_00#128
 
 -- Widening: zero and sign extension of the low lanes.
-#guard BitVec.extendLanes 128 8 32 true (0x00000000000000000000000080_7f_ff_01#128) ==
+#guard BitVec.extendLanes 128 8 32 true (0x00000000000000000000000080_7f_ff_01#256) ==
   0xffffff80_0000007f_ffffffff_00000001#128
-#guard BitVec.extendLanes 256 16 64 false (0x0000000000000000_8000_7fff_ffff_0001#128) ==
+#guard BitVec.extendLanes 256 16 64 false (0x0000000000000000_8000_7fff_ffff_0001#256) ==
   0x0000000000008000_0000000000007fff_000000000000ffff_0000000000000001#256
+-- A zmm destination from lanes of half its width uses all 256 bits of the source (`vpmovsxdq m256, %zmm`).
+#guard BitVec.extendLanes 512 32 64 true
+    (0x80000000_7fffffff_00000001_ffffffff_00000000_00000002_fffffffe_12345678#256) ==
+  0xffffffff80000000_000000007fffffff_0000000000000001_ffffffffffffffff_0000000000000000_0000000000000002_fffffffffffffffe_0000000012345678#512
 
 -- `pinsrb $5` replaces byte 5 alone.
 #guard (0#128).insertLane 8 5 0xab#8 == 0x0000000000000000_0000ab0000000000#128
