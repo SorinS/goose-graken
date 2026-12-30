@@ -99,7 +99,11 @@ python3 Kraken/AArch64/Test/fuzz_aarch64.py --batches 10 --batch-size 100 --seed
 ```
 
 CI (`.github/workflows/ci.yml`) runs `lake build` and all four on
-ubuntu-latest, and builds `dm_silicon_eval`.
+ubuntu-latest, and builds `dm_silicon_eval`. The processors of its runners
+differ: natively, `fuzz_x64.py` leaves out the instructions of the ISA
+extensions the processor lacks, and says which, and its run under Intel SDE
+(Granite Rapids, `--avx512 --sde`) covers them, but for GFNI's three legacy SSE
+forms, which SDE gets wrong (`Kraken/X64/Test/README.md`).
 
 ## NASM
 
@@ -262,7 +266,7 @@ most one file of the set has a table part.
 
 | Test | What |
 |---|---|
-| `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 190 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
+| `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 191 of its hardware corpus (the others are those NASM cannot write, above, and `test_vpmovx_zmm.S`, whose zmm forms the reader refuses); and 98 NASM spellings Kraken's printer does not write |
 | `Verdicts` | for the 1,578 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (1,350 allowed, 228 refused) |
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins'; the NASM twins with `%line` lines among their lines (`tests/nasm/asmtext/line`) give the same terms, with the files' own lines in `lines` and in two refusals |
 | `Tables` | two files that each have a table part (`tests/nasm/asmtext/tables`: `lo.asm`, and `hi.asm`, whose part opens with `align 8` and holds an `align 16`, so that one offset across the two would move it): the reader's view of each part, its bytes and its labels' offsets from its origin; in GNU ld's executable, lld's position-independent executable and lld's shared object of the two files' objects, every label of each part at the part's origin and the reader's offset, the origin a multiple of the part's alignment, the part's bytes there, and the byte check passing; in GNU ld's executable of the two files as one object, whose `.rodata` nasm lays out with one offset across both, hi.asm's part not where its labels put it, and the byte check failing at its lines |
@@ -361,7 +365,8 @@ value) and the SDM's examples (`Kraken/X64/SimdTests.lean`), and the parser,
 printer and NASM tests over the new forms. On hardware, 40 programs in
 `Kraken/X64/Test/asm` cover them (`asm_tests.py`), and every new mnemonic is in
 the fuzzer's pool (`fuzz_x64.py`); a program whose `# Requires:` line names a
-CPU flag the host lacks (`sha_ni`, `gfni`, `vaes`, ...) is not run natively.
+CPU flag the host lacks (`sha_ni`, `gfni`, `vaes`, ...) is not run natively, nor
+are the fuzzer's instructions of an extension the host lacks.
 
 `GrakenTests/Demo/Clmul.lean` proves a NASM routine with these instructions:
 `tests/simd/clmul/clmul64.asm` returns in `rdx:rax` the carry-less product of
@@ -376,7 +381,12 @@ blends, VPCLMULQDQ, VAES, `vptest`, `vzeroupper`, ...).
 Not in S1: SSE4.2's string instructions, floating point, FMA, F16C, AVX-512 (the
 EVEX encodings; the VEX forms take the registers 0 to 15), AMX and the gathers.
 The immediate shifts of a memory operand (`vpsrld $n, m, %xmm`) exist only in
-EVEX and stay `meaning-not-stepped`.
+EVEX and stay `meaning-not-stepped`. Kraken's parser reads some EVEX forms of
+S1's instructions all the same (on zmm, or on the registers 16 to 31), which
+the fuzzer runs under SDE with `--avx512`: so it found that `vpmovzxdq m256,
+%zmm` and the five other extensions into zmm from lanes of half its width read
+16 bytes in Kraken where the processor reads 32; they read 32 now. The allowed
+list has none of them, and AsmRead reads no zmm register.
 
 ## The byte check (A5)
 

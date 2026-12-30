@@ -55,10 +55,14 @@ jobs:
           sh elan-init.sh -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
       - run: lake build krakenrunner_x64
+      # Natively: the instructions of the ISA extensions the runner's processor has (fuzz_x64.py
+      # leaves out the others, and says which).
       - run: python3 Kraken/X64/Test/fuzz_x64.py --batches 10 --batch-size 100 --seed 1
       - run: bash tool/get-sde.sh
       - name: Allow Intel SDE to attach on the CI runner
         run: sudo sysctl -w kernel.yama.ptrace_scope=0
+      # Under Intel SDE's Granite Rapids: every extension, AVX-512 included, but GFNI's legacy SSE
+      # forms, which SDE gets wrong (Kraken/X64/Test/README.md).
       - run: python3 Kraken/X64/Test/fuzz_x64.py --avx512 --sde --batches 3 --batch-size 100 --seed 1
 
   aarch64-asm-tests:

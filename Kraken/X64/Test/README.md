@@ -135,6 +135,27 @@ By default `fuzz_x64.py` excludes AVX-512 instructions and runs generated binari
 python3 Kraken/X64/Test/fuzz_x64.py --avx512 --sde --batches 3 --batch-size 100 --seed 1
 ```
 
+### The host's extensions, and Intel SDE's
+
+Natively, the pool leaves out the instructions of the ISA extensions the host lacks (SHA, GFNI, VAES,
+VPCLMULQDQ, the parts of AVX-512, ..., as `/proc/cpuinfo` lists them): such an instruction would end
+the batch's binary with SIGILL (and `lzcnt` and `tzcnt` would execute as `bsr` and `bsf`).
+`fuzz_x64.py` says which it leaves out, and passes them to the generator in GNU `as`'s names; the
+assembler, which knows the extension of every encoding, refuses their forms (without VAES, `vaesenc`
+stays on xmm, which needs AES and AVX). On an i7-8700:
+
+```
+the host lacks sha_ni gfni vaes vpclmulqdq: their instructions are left out of the pool (--sde runs them)
+pool: 370 mnemonics
+```
+
+Intel SDE's Granite Rapids has every extension of the pool, so `--sde` runs what a host lacks, but for
+GFNI's three legacy SSE forms (`gf2p8mulb`, `gf2p8affineqb`, `gf2p8affineinvqb`), which it leaves out:
+SDE 10.13.1 (the version `tool/get-sde.sh` pins) clears bits 128 to 511 of their destination (seen on a
+host without GFNI, where SDE emulates GFNI), which a legacy SSE instruction leaves as they are, as
+Kraken does, and as SDE does for the other legacy forms it emulates there, such as `sha1msg1`. Their VEX
+and EVEX forms SDE gets right. Natively, on a host with GFNI, the three run.
+
 ### Generator CLI
 
 The Python driver uses two runner commands, which can also be called directly. Both read JSON from
@@ -149,6 +170,11 @@ echo '{"seed": 42, "count": 100, "length": 12, "only": []}' \
 python3 -c 'import json; print(json.dumps(json.load(open("generated.json"))["seqs"]))' \
   | ./.lake/build/bin/krakenrunner_x64 --batch
 ```
+
+Options before `--generate`: `--avx512` (AVX-512 instructions in the pool, and all of `zmm0..31`
+seeded), `--without EXT,...` (the instructions of these ISA extensions left out: the assembler gets
+`-march=+noEXT` for each, in its names, such as `sha`, `gfni`, `vaes`, `avx512vbmi`) and `--exclude
+MNEMONIC,...` (these mnemonics left out).
 
 A request with `"count": 0` lists the mnemonics that would be used without generating sequences:
 

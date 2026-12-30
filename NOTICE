@@ -190,6 +190,26 @@ Then, for the allowed list's other integer instructions, from Doppio (Apache
                             a conditional jump is read as Decoded.jcc.
                             Doppio's other rows are unchanged
 
+Then, for Kraken's x86-64 differential tests on processors that lack some
+extensions, and for what its fuzzer found, from Kraken (MIT):
+
+  Kraken/X64/Semantics.lean, SIMD.lean, Monotonicity.lean
+                            pmovzx and pmovsx into zmm from lanes of half
+                            its width read all 32 bytes of a memory source
+                            (AvxRegOrMem.interpPart, BitVec.extendLanes),
+                            where S1 read 16
+  KrakenRunnerX64.lean      the generator's options --without (ISA
+                            extensions whose instructions it leaves out)
+                            and --exclude (mnemonics)
+  Kraken/X64/Test/fuzz_x64.py
+                            natively, the instructions of the extensions
+                            the host lacks are left out; under Intel SDE,
+                            GFNI's legacy SSE forms, which SDE gets wrong
+  Kraken/X64/Test/README.md the pool on a host without some extensions, and
+                            under SDE; the generator's options
+  Kraken/X64/Test/asm/test_sha256msg1.S, test_sha256msg2.S, test_sha256rnds2.S
+                            a line "# Requires: sha_ni"
+
 
 Graken's own files
 
@@ -250,4 +270,4 @@ Among Graken's own files, some stand beside Kraken's and Doppio's in their
 directories: Kraken/X64/Aes.lean, Sha1.lean, Gfni.lean, Bits.lean,
 CryptoTests.lean and SimdTests.lean, X86WP/Rules/Vec.lean and Bmi.lean
 (each says so in its first line), and the test programs of S1 in
-Kraken/X64/Test/asm.
+Kraken/X64/Test/asm, and test_vpmovx_zmm.S there.
