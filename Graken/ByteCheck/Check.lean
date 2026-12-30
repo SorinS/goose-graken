@@ -244,7 +244,9 @@ def checkFile (f : File) (path text pfx : String) (verbose : Bool) : Report := I
             roStart := s
             for (wn, o, bs) in want do
               let got := (b.extract o (o + bs.length)).toList.map (·.toNat)
-              unless got == bs do
+              if got == bs then
+                if verbose then r := r.note s!"  {at_ wn}: {lineText wn} at {hex (s + o)} [{hexBytes got}] (data)"
+              else
                 r := r.fail s!"{at_ wn}: {lineText wn}: the executable holds {hexBytes got} at {hex (s + o)}, the file says {hexBytes bs} (the table is where line {n}'s use reaches)"
         for (l, o) in labOff.toList do
           let a := s + o
