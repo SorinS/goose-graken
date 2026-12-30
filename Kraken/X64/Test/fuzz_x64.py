@@ -22,6 +22,13 @@ EXTENSIONS = {
     "avx512_vbmi": "avx512vbmi",
 }
 
+# GFNI's legacy SSE forms, which Intel SDE 10.13.1 (tool/get-sde.sh) gets wrong: it clears bits 128 to 511
+# of their destination (seen on a host without GFNI, where SDE emulates GFNI), which a legacy SSE
+# instruction leaves as they are (the SDM's rule for legacy SSE forms), as Kraken does, and as SDE does for
+# the other legacy forms it emulates (SHA's). Their VEX and EVEX forms, which clear those bits, SDE gets
+# right. Under SDE the generator leaves these out; natively, on a host with GFNI, they run.
+SDE_WRONG = ["gf2p8mulb", "gf2p8affineqb", "gf2p8affineinvqb"]
+
 if __name__ == "__main__":
     p = make_parser(__doc__)
     p.add_argument("--avx512", action="store_true",
@@ -36,6 +43,8 @@ if __name__ == "__main__":
         if not asm_tests.SDE_RUNNER:
             sys.exit("SDE is required for --sde; run bash tool/get-sde.sh or put sde64 on PATH.")
         emu_cmd = (asm_tests.SDE_RUNNER, "-gnr", "--")
+        generate_args += ["--exclude", ",".join(SDE_WRONG)]
+        print(f"under Intel SDE: {' '.join(SDE_WRONG)} are left out of the pool (SDE gets them wrong)")
     else:
         if args.avx512 and not asm_tests.HAS_AVX512:
             sys.exit("Host CPU lacks AVX-512F; pass --sde to run AVX-512 fuzzing under Intel SDE.")
