@@ -19,7 +19,9 @@ goose-goose emits x86-64 assembly, hiss translates the same Goose source to
 Lean, and goose-lean's `asm/` proves that the emitted files meet hiss's
 specifications, stepping through each file's own program in Kraken's
 semantics with X86WP's rules. Graken is where those semantics, rules and
-readers live.
+readers live, with the byte check (A5): the bytes of the proved functions in
+a linked executable, decoded, against the files the proofs read, so that
+neither the assembler nor the linker has to be trusted.
 
 ## Where it comes from
 
@@ -51,7 +53,7 @@ since.
 | `X86WP` (`X86WP.*`) | the program logic over Kraken's x86-64 semantics: rules for instructions, calls and loops, contracts, the `xstep` tactic; Graken's rules for the vector and bit-manipulation instructions (`X86WP/Rules/Vec.lean`, `X86WP/Rules/Bmi.lean`) |
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
-| `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; see below |
+| `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; `Graken.ByteCheck`, the byte check of linked files (A5); see below |
 | `AsmCore`, `Arm64` (`AsmCore.*`, `Arm64`, `Arm64.Trusted.*`) | DeepMind's AArch64 model, the base its proofs trust: decoder, machine state, evaluation and step relation, Linux layers; see below |
 | `Arm64Testing` | DeepMind's instruction tests (`Arm64.Testing.Conformance.*`, `Arm64.Testing.SystemISATest`) and the harness they use |
 | `KernelSat` (`ProofLib.BV.KernelSat`) | DeepMind's `bv_kernel` tactic; see below |
@@ -59,7 +61,7 @@ since.
 
 Kraken's executables: `krakenrunner_x64` and `krakenrunner_aarch64` run a
 program in Kraken's semantics and drive its fuzzers, and `att2intel` prints
-AT&T assembly as Intel syntax.
+AT&T assembly as Intel syntax. Graken's: `byte_check`, the byte check (below).
 
 ## Building
 
@@ -186,8 +188,9 @@ nasm 3.02 assembles but whose meaning would be a guess:
 
 Where nasm writes another instruction than the text says, the reader gives
 what the text says, as Kraken's parser does for AT&T text. The effect is the
-same; the bytes decode to another value of Kraken's syntax, which a check of
-the binary against the proved program (A5) has to allow for:
+same, but the bytes decode to another value of Kraken's syntax, which the byte
+check (A5, below) refuses as any other difference: a proved file must not use
+these forms (goose-goose's emitter avoids them):
 
 | text | nasm writes |
 |---|---|
@@ -355,18 +358,95 @@ EVEX encodings; the VEX forms take the registers 0 to 15), AMX and the gathers.
 The immediate shifts of a memory operand (`vpsrld $n, m, %xmm`) exist only in
 EVEX and stay `meaning-not-stepped`.
 
+## The byte check (A5)
+
+A proof is about the program Graken's reader reads from a pinned file; what
+runs is the bytes an assembler wrote and a linker placed. `byte_check` checks
+the one against the other in the linked x86-64 ELF file, so that neither the
+assembler nor the linker has to be trusted:
+
+```bash
+lake build byte_check
+.lake/build/bin/byte_check [-v] EXECUTABLE ([--prefix P] [--sha256 H] MANIFEST)...
+```
+
+EXECUTABLE is an executable, a position-independent executable or a shared
+object. Each MANIFEST is one that an `asm_text_nasm` line reads; `--sha256`
+pins it as that line does, and `--prefix` gives the prefix the assembler put
+before its files' global and extern names (nasm's and goose-asm's `--prefix`).
+For every file the MANIFEST pins (each checked against its SHA-256):
+
+| | |
+|---|---|
+| its symbol | the file's code begins with a global label, and exactly one symbol of the executable has that name (prefixed), in `.text` |
+| its instructions | from that address, each instruction line's bytes, decoded by Doppio's decoder, are the instruction Graken's reader gives for the line, in order (`Graken.ByteCheck.same`: the labels at their addresses, the immediates of narrow operations modulo their width, which is all Kraken reads of them, and nothing else normalized); each label is where the decoding reaches it; a global label is at its symbol, and a local symbol with a label's name inside the file's code is at the label |
+| its calls out | each name the file declares `extern` is the one symbol of that name (prefixed), and every call, jump or RIP-relative operand that names it reaches exactly that address: the relocations the linker applied, checked rather than trusted |
+| its tables | the file's `.rodata`, laid out as nasm lays it out (words of one number, `align n, db 0`), is at the address its first use reaches; every `align` holds there, every use reaches its label, and the executable holds the table byte for byte |
+
+It prints a line for each file (with `-v` every instruction, its address and
+bytes), and for each failure `FAIL`, the file's line and why; it exits with 1
+if there is one. What it would have to guess about is a failure, never a skip:
+a file whose code does not begin with a global label, a name with no symbol or
+two, an instruction its decoder has no row for, a table no instruction uses.
+
+**It reads the file as the loader does.** `Graken.ByteCheck.Elf` reads the
+header, the section headers, `.symtab` and the program headers, and nothing
+else. The bytes at an address are those of the one `PT_LOAD` segment that maps
+them from the file, which must be readable and not writable, and executable
+for code; the section holding them (`.text`, `.rodata`) must put the same
+bytes of the file there. A file whose dynamic section has `DT_TEXTREL` or
+`DF_TEXTREL` is refused: without it the dynamic linker writes nothing into a
+segment that is not writable, so the bytes checked are the bytes that run. The
+symbol table, which the loader does not read, only says where to look. A
+table's address is read off the printing of its first use (`[rip+d]`), which
+need not be trusted: every use is then compared with the reader's
+instruction, the table at that address.
+
+**What it shows, and what it trusts.** A theorem of goose-lean's `asm/` holds
+for any placement of its code, `XInfixAt code k`: the code an infix of the
+host program, under any layout of instruction sizes, the labels where the
+layout puts them. The check exhibits that placement in the linked file: the
+decoded lengths are a layout under which the bytes at the symbol are `code`,
+and each name the code reaches outside it (`label! "gg_asm_division_by_zero"`
+in an `ends`) is its symbol's address. It trusts the decoder (written from the
+Intel and AMD manuals, Graken's rows cross-checked against llvm-mc and GNU
+objdump), itself (`Graken/ByteCheck/`, under 700 lines of Lean with their
+comments, compiled: a checker, not a theorem), Graken's NASM reader and
+AsmRead's SHA-256, the system's loader, and the prefix it is given (a wrong
+one makes it fail, not pass on other bytes). Kraken's semantics stands for
+the processor, as in every proof.
+
+**How it is tested.** `tools/bytecheck/fixtures.sh` (with `NASM=`, `GNU_LD=`,
+`LLD=`; CI has none of them, so the files are checked in, their versions in
+`tests/bytecheck/VERSIONS`) links six sets of NASM files: `tests/nasm/asmtext`'s
+`twins` (a table with its alignments, a loop, a call inside the set), `line`
+(the same with `%line` lines, prefixed `line_`), `local` and `open` (a call
+and a tail call outside the file), and goose-goose's `grid_cell` pair and
+`hash_rounds` loop from goose-lean, prefixed as goose-lean links them, with
+an entry that is not checked (`tests/bytecheck/start.asm`). GNU ld writes an
+executable whose one segment holds `.text` and `.rodata`, lld a
+position-independent executable and a shared object (`-Bsymbolic`, as goose
+run's JIT library is linked). `GrakenTests/ByteCheck.lean`, which `lake
+build` runs, requires every file of the six sets to pass in all three; the
+stripped executable and one with `DT_TEXTREL` to be refused; and each of these
+corruptions of the GNU executable, made in memory, to fail at its line: a byte
+of an instruction (`shl eax, 17` for `shl eax, 16`), a call pointed at another
+function, a jump one byte short, a byte of a table, the use that places a
+table moved by 8 bytes, the code's segment made writable, a MANIFEST that is
+not the one pinned. goose-lean's link test runs `byte_check` on every program
+`goose build` links and every JIT library `goose run` loads, with nasm and
+with goose-asm, and on corrupted copies of them.
+
 ## Plans
 
-The NASM reader (N1) and the vector and crypto instructions (S1) are above.
-Next comes a check that a binary's bytes decode, by `Doppio.Bytes.decode`, to
-the program that was proved (A5); for NASM files it has to allow for the
-instructions nasm writes otherwise than the text says (the table above). The
-decoder reads every line goose-goose emits for its tests and every integer
-form of the allowed list. Of the allowed list's forms, 14 lines are outside its
-table, all EVEX: `vpermi2b`, `vpermi2w` and `vprorq` of xmm and ymm, and
-`vpsrld` of memory by an immediate. Reading them needs the EVEX prefix (its
-masks, zeroing, broadcast and the displacement scaled by the operand's size),
-which no other form of the list uses.
+The NASM reader (N1), the vector and crypto instructions (S1) and the byte
+check (A5) are above. The decoder reads every line goose-goose emits for its
+tests and every integer form of the allowed list. Of the allowed list's forms,
+14 lines are outside its table, all EVEX: `vpermi2b`, `vpermi2w` and `vprorq`
+of xmm and ymm, and `vpsrld` of memory by an immediate. Reading them needs the
+EVEX prefix (its masks, zeroing, broadcast and the displacement scaled by the
+operand's size), which no other form of the list uses; until then the byte
+check refuses a file that uses them.
 
 Kraken's README is kept as `docs/kraken/README.md`, and `GUIDELINES.md` is
 its guide to the design of the semantics.
