@@ -9,7 +9,7 @@
 name = "graken"
 version = "0.1.0"
 defaultTargets = ["Kraken", "KrakenAArch64", "krakenrunner_x64", "krakenrunner_aarch64", "att2intel",
-  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken", "GrakenTests",
+  "AsmRead", "X86WP", "ConLecheStatement", "Doppio", "Graken", "GrakenTests", "byte_check",
   "AsmCore", "Arm64", "Arm64Testing", "KernelSat"]
 requiresModuleSystem = true
 
@@ -77,6 +77,13 @@ globs = ["Doppio.+"]
 name = "Graken"
 globs = ["Graken.*"]
 leanOptions = { weak.Elab.async = false }
+
+# Graken's byte check (A5): the bytes of the functions of proved NASM files, as they sit in a linked x86-64 ELF
+# file, decoded by Doppio's decoder and compared with the instructions Graken's NASM reader gives for the
+# pinned files (Graken.ByteCheck; ByteCheck.lean is its command line).
+[[lean_exe]]
+name = "byte_check"
+root = "ByteCheck"
 
 # Its tests, which lake build runs: the NASM reader against Kraken's AT&T
 # parser (the allowed list's forms, Kraken's printer and hardware corpora),
