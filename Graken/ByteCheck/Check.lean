@@ -26,7 +26,9 @@ public import AsmRead.Sha256
 4. **its tables are there**: the file's `section .rodata` (labels, `db`/`dw`/`dd`/`dq` of one number, `align n,
    db 0`) is laid out as nasm lays it out, at the address the first instruction that uses one of its labels
    reaches; every `align` holds at that address, every use reaches its label, and the executable holds the
-   table byte for byte there, in a segment that is neither writable nor executable.
+   table byte for byte there, in a segment that is neither writable nor executable. nasm lays out each object's
+   `.rodata` from its own offset 0, and so does `asm_text_nasm` each file's table part (`NAME.rodata.<stem>`):
+   the table found here is the proof's.
 
 Anything unexpected is a failure that says why; nothing is skipped. The MANIFEST pins each file by its
 SHA-256, checked here with AsmRead's SHA-256 (the one `asm_text_nasm` checks the pins with), and the

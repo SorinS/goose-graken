@@ -10,9 +10,12 @@ meta import Kraken.X64.Parser
 
 `tests/nasm/asmtext/twins` holds three files twice, in AT&T syntax (`add3.s`, `qr_step.s`, `sum4.s`; the
 first two are goose-lean's) and in NASM syntax (`.asm`): `asm_text` reads one set, `asm_text_nasm` the
-other, and the programs, tables, labels and function ranges they declare must be the same terms. Then a
-NASM local label, and refusals: where the AT&T twin is refused, so is the NASM one. Last, the NASM twins
-with `%line` lines among their lines: the same terms, with the files' own line numbers.
+other, and the programs, tables, labels and function ranges they declare must be the same terms. (sum4 is
+the one file with a table part: `asm_text` lays out the tables of a set with one offset across its files,
+`asm_text_nasm` each file's from its own origin, as nasm lays out each object's, which `GrakenTests/Tables.lean`
+tests; on a set with one table part the two are the same.) Then a NASM local label, and refusals: where the
+AT&T twin is refused, so is the NASM one. Last, the NASM twins with `%line` lines among their lines: the same
+terms, with the files' own line numbers.
 -/
 
 open Lean Meta Elab Kraken.X64
@@ -24,26 +27,30 @@ asm_text att from "../../tests/nasm/asmtext/twins/MANIFEST-att" sha256 "23c71991
 asm_text_nasm nasm from "../../tests/nasm/asmtext/twins/MANIFEST-nasm" sha256 "ee02919819a30bf01d727012c1fcf979a22d3f1ecd2fc63edcbc181137668544" allowed "../../tools/asmread/allowed-instructions.tsv"
 
 /-- The constants both commands declared, which must be the same terms. (`code` joins each set's own
-`fn.<stem>` constants, so it is compared by `rfl` below.) -/
-def sameConsts : List Name := [`fn.add3, `fn.qr_step, `fn.sum4, `rodata, `labels, `rodataLabels, `fns]
+`fn.<stem>` constants, and `asm_text_nasm`'s `rodata` its files' table parts, `rodata.<stem>`, so they are
+compared by `rfl` below. sum4 is the one file with a table part, so `rodata.sum4` must be the term of
+`asm_text`'s `rodata`.) -/
+def sameConsts : List Name := [`fn.add3, `fn.qr_step, `fn.sum4, `labels, `rodataLabels, `fns]
 
 /--
-info: asm_text_nasm declares the same 7 constants as asm_text
+info: asm_text_nasm declares the same 6 constants as asm_text, and sum4's table part is asm_text's rodata
 -/
 #guard_msgs in
 run_meta do
   let ns := `GrakenTests.Nasm.AsmTextTest
-  for c in sameConsts do
+  for (c, c') in sameConsts.map (fun c => (c, c)) ++ [(`rodata, `rodata.sum4)] do
     let a := (← getConstInfo (ns ++ `att ++ c)).value!
-    let b := (← getConstInfo (ns ++ `nasm ++ c)).value!
+    let b := (← getConstInfo (ns ++ `nasm ++ c')).value!
     unless a == b do
       throwError "{c} differs between asm_text and asm_text_nasm"
-  logInfo m!"asm_text_nasm declares the same {sameConsts.length} constants as asm_text"
+  logInfo m!"asm_text_nasm declares the same {sameConsts.length} constants as asm_text, and sum4's table part is asm_text's rodata"
 
 example : nasm.fn.add3 = att.fn.add3 := rfl
 example : nasm.fn.qr_step = att.fn.qr_step := rfl
 example : nasm.code = att.code := rfl
 example : nasm.rodata = att.rodata := rfl
+example : nasm.rodata.add3 = [] ∧ nasm.rodata.qr_step = [] := ⟨rfl, rfl⟩
+example : nasm.rodata = nasm.rodata.add3 ++ (nasm.rodata.qr_step ++ nasm.rodata.sum4) := rfl
 
 -- The positions are the NASM file's.
 #guard nasm.lines.take 2 == [("add3.asm", 6), ("add3.asm", 7)]
@@ -175,18 +182,20 @@ own lines, not the lines `%line` gives. -/
 asm_text_nasm wl from "../../tests/nasm/asmtext/line/MANIFEST" sha256 "2cde1b7f59e99e1d04286f42fb6c0b64fe4134d813e4505c0a730918987e0c75" allowed "../../tools/asmread/allowed-instructions.tsv"
 
 /--
-info: with %line lines, asm_text_nasm declares the same 7 constants as without them
+info: with %line lines, asm_text_nasm declares the same 9 constants as without them
 -/
 #guard_msgs in
 run_meta do
   let ns := `GrakenTests.Nasm.AsmTextTest
-  for c in sameConsts do
+  let cs := sameConsts ++ [`rodata.add3, `rodata.qr_step, `rodata.sum4]
+  for c in cs do
     unless (← getConstInfo (ns ++ `nasm ++ c)).value! == (← getConstInfo (ns ++ `wl ++ c)).value! do
       throwError "{c} differs with %line lines"
-  logInfo m!"with %line lines, asm_text_nasm declares the same {sameConsts.length} constants as without them"
+  logInfo m!"with %line lines, asm_text_nasm declares the same {cs.length} constants as without them"
 
 example : wl.code = nasm.code := rfl
 example : wl.code = att.code := rfl
+example : wl.rodata = att.rodata := rfl
 
 #guard wl.lines == [("add3.asm", 7), ("add3.asm", 9), ("add3.asm", 10), ("qr_step.asm", 5),
   ("qr_step.asm", 7), ("qr_step.asm", 8), ("qr_step.asm", 9), ("qr_step.asm", 11), ("qr_step.asm", 12),

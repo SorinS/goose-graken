@@ -22,8 +22,9 @@ asm_text_nasm_open NAME from "..." sha256 "..." allowed "..." outside ["f", ...]
 does for files of NASM text what Doppio's `asm_text` and `asm_text_open` (`AsmRead/Read.lean`) do for AT&T
 text, and declares the same constants: `NAME.fn.<stem>` (each file's code), `NAME.code`, `NAME.rodata`,
 `NAME.labels`, `NAME.rodataLabels`, `NAME.fns`, `NAME.lines`, `NAME.rodataLines`, `NAME.manifestSha`,
-`NAME.files` (and `NAME.outside`). The MANIFEST pins each file by its SHA-256 (`<sha256>  <name>.asm`), the
-stem is the name without `.asm`, and every instruction must be of a form the allowed list marks `allowed`.
+`NAME.files` (and `NAME.outside`), and `NAME.rodata.<stem>` (each file's table part, below). The MANIFEST
+pins each file by its SHA-256 (`<sha256>  <name>.asm`), the stem is the name without `.asm`, and every
+instruction must be of a form the allowed list marks `allowed`.
 
 Each line is read by Graken's NASM reader (`Graken.Nasm.readLine`). Then, for an instruction:
 
@@ -49,10 +50,24 @@ is `<function>.name`; its owner is the function before the dot. A plain `nop` on
 conventions (a multi-byte `nop dword [rax]` reads as the same Kraken `nop`, but AsmRead refuses its AT&T
 spelling `nopl (%rax)`). Blocks (`asm_file`, `files [...]`) are not supported.
 
+**Tables.** Each file's table part (its `section .rodata`) is laid out as nasm lays out the `.rodata` of the
+file's object: from its own origin, each `align n, db 0` padding with zeros to a multiple of `n` from there.
+The linker places each object's section on its own, at a multiple of the section's alignment (nasm's is the
+file's largest `align`, and at least 4), so each part is a fragment of its own, `NAME.rodata.<stem>` (`[]` for
+a file without one), which a proof places by its labels as it places `NAME.fn.<stem>`. Where a part lies,
+and that it begins at such a multiple, only the linked file says: the byte check (`Graken.ByteCheck`) finds
+each part at its labels there and checks it byte for byte, with its alignments. `NAME.rodata` joins the parts
+in the MANIFEST's order with nothing between them, as `NAME.code` joins the files' code, and
+`NAME.rodataLabels` and `NAME.rodataLines` index it. Doppio's `asm_text` lays out the tables of a set with
+one offset across its files, as if they were one object: the two give the same tables when at most one file
+of the set has a table part.
+
 Adapted from Doppio's `AsmRead/Read.lean` (github.com/leanprover/doppio, commit 519cff1, Apache License
 2.0): `elabAsmTextWith`'s reading loop takes NASM lines, and its checks of labels and targets and its
-declarations follow `elabAsmTextWith`'s, changed for NASM's local labels and file names. AsmRead's helpers
-are called, not copied, and its files are unchanged.
+declarations follow `elabAsmTextWith`'s, changed for NASM's local labels and file names, and changed by
+Graken to lay out each file's table part from its own origin and declare it on its own, where
+`elabAsmTextWith` lays out the tables of a set with one offset. AsmRead's helpers are called, not copied,
+and its files are unchanged.
 -/
 
 open Kraken.X64
@@ -215,7 +230,6 @@ meta def elabAsmTextNasmWith (stx : Syntax) (outside : Option (Array String)) : 
     -- each file: its stem, its name, its code
     let mut fileCode : Array (String × String × Array Made) := #[]
     let mut rodata : Array Made := #[]
-    let mut rodataOff : Nat := 0
     let mut objects : Std.HashSet (String × String) := {}
     -- the targets and the RIP-relative labels of each instruction, by its position
     let mut flow : Std.HashMap (String × Nat) (List (Bool × String) × List String) := {}
@@ -229,6 +243,10 @@ meta def elabAsmTextNasmWith (stx : Syntax) (outside : Option (Array String)) : 
       let mut code : Array Made := #[]
       let mut ln : Nat := 0
       let mut st : Graken.Nasm.State := {}
+      -- the offset in the file's own table part: nasm lays out each object's .rodata from 0 (`align` pads to a
+      -- multiple from the section's start), and the linker places each object's section at a multiple of its
+      -- alignment, so no file's padding depends on another's
+      let mut rodataOff : Nat := 0
       for raw in text.splitOn "\n" do
         ln := ln + 1
         let at_ := s!"{fname}:{ln}"
@@ -343,7 +361,14 @@ meta def elabAsmTextNasmWith (stx : Syntax) (outside : Option (Array String)) : 
       declareList n dirTy (ms.map (·.expr))
       fnConsts := fnConsts.push (Lean.mkConst n)
     declare (base ++ `code) progType (joinBalanced dirTy fnConsts)
-    declareList (base ++ `rodata) dirTy (rodata.map (·.expr))
+    -- each file's table part, a fragment of its own as its object's section is, and all of them in the
+    -- MANIFEST's order, as `code` joins the files' code
+    let mut roConsts : Array Lean.Expr := #[]
+    for (stem, fname, _) in fileCode do
+      let n := base ++ `rodata ++ Name.mkSimple stem
+      declareList n dirTy ((roOf.getD fname #[]).map (·.expr))
+      roConsts := roConsts.push (Lean.mkConst n)
+    declare (base ++ `rodata) (mkApp (Lean.mkConst ``List [Level.zero]) dirTy) (joinBalanced dirTy roConsts)
     let idxOf (xs : Array Made) : Array (String × Nat) := Id.run do
       let mut out := #[]
       for h : k in [0:xs.size] do

@@ -201,7 +201,12 @@ hold text adapted from the projects above, and say so in their header:
                             elabAsmTextWith's reading loop takes NASM lines,
                             and its checks of labels and targets and its
                             declarations are changed for NASM's local labels
-                            and file names. AsmRead's files are unchanged.
+                            and file names, and for the tables: each file's
+                            table part is laid out from its own origin, as
+                            nasm lays out each object's .rodata, and declared
+                            on its own, where elabAsmTextWith lays out the
+                            tables of a set with one offset. AsmRead's files
+                            are unchanged.
   GrakenTests/Nasm/Equiv.lean
                             holds the corpus of Kraken's
                             Kraken/X64/PrintATTTests.lean (f354d1e3, MIT,
