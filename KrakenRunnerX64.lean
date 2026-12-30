@@ -6,8 +6,14 @@ KrakenRunnerX64 - Run assembly instructions through Kraken Semantics and obtain 
 At this point this expects a file only containing a list of assembly instructions, no data block or similar.
 
 Usage: krakenrunner_x64 <assembly.S>
-       krakenrunner_x64 --generate < request.json         (random sequences that Kraken deems deterministic)
+       krakenrunner_x64 [options] --generate < request.json (random sequences that Kraken deems deterministic)
        krakenrunner_x64 --batch < sequences.json              (predict final states for a JSON array of sequences)
+
+Options of --generate:
+- --avx512: include AVX-512 instructions in the pool, and seed all of zmm0..31.
+- --without EXT,...: leave out the instructions of these ISA extensions, named as GNU as's -march names
+  them (sha, gfni, vaes, ...): those the processor that runs the sequences lacks.
+- --exclude MNEMONIC,...: leave out the instructions with these mnemonics.
 
 Arguments:
 - assembly.S: Assembly source file
@@ -154,8 +160,11 @@ def genSeed (avx512 : Bool := false) : GenM String := do
   return s!"{movabs}\nmovq {r}, -16(%rsp)\nmovq {r}, -8(%rsp)\nmovups -16(%rsp), %xmm{← nextNat 16}"
 
 -- APX is always excluded; AVX-512 is excluded by default because native hosts may lack it,
--- and enabled when `--avx512` is passed to `--generate`.
-def fuzzConfig (avx512 : Bool := false) : FuzzConfig MachineData StatusFlags StateSummary where
+-- and enabled when `--avx512` is passed to `--generate`. The assembler, which knows the ISA extension
+-- of every encoding, refuses the instructions of the extensions in `without` too (`-march=+noEXT`), and
+-- instructions whose mnemonic is in `exclude` are not generated.
+def fuzzConfig (avx512 : Bool := false) (without exclude : List String := [])
+    : FuzzConfig MachineData StatusFlags StateSummary where
   initData := initData
   getStatus := (·.status)
   setStatus s status := { s with status }
@@ -168,19 +177,30 @@ def fuzzConfig (avx512 : Bool := false) : FuzzConfig MachineData StatusFlags Sta
           let e := d.directive.interp s p (fun s => .done ⟨s, p.upper⟩) (fun _ _ => .unimplemented "jump")
           (e.run h).toOption.map fun st => (st.data, e.deterministic) }
   summarize := summarize
-  genInstr := Kraken.X64.ATT.instr <$> gen
+  genInstr := do
+    let i := Kraken.X64.ATT.instr (← gen)
+    guard (!exclude.contains ((i.splitOn " ").headD ""))
+    return i
   runAssembler path := IO.Process.output {
     cmd := "as",
-    args := #[if avx512 then "-march=+noapx_f" else "-march=+noapx_f+noavx512f", "-o", "/dev/null", path.toString]
+    args := #["-march=" ++ String.join (((if avx512 then ["apx_f"] else ["apx_f", "avx512f"]) ++ without).map
+      ("+no" ++ ·)), "-o", "/dev/null", path.toString]
   }
   genSeed := genSeed avx512
   defineAllFlagsInstr := "addq %rax, %rax"
 
+/-- The options before `--generate` (see the header), and the arguments after them. -/
+def options (avx512 : Bool) (without exclude : List String) :
+    List String → Bool × List String × List String × List String
+  | "--avx512" :: rest => options true without exclude rest
+  | "--without" :: exts :: rest => options avx512 (without ++ names exts) exclude rest
+  | "--exclude" :: mns :: rest => options avx512 without (exclude ++ names mns) rest
+  | rest => (avx512, without, exclude, rest)
+where names (s : String) : List String := (s.splitOn ",").filter (· ≠ "")
+
 public def main (args : List String) : IO UInt32 := do
-  let (avx512, args) := match args with
-    | "--avx512" :: rest => (true, rest)
-    | _ => (false, args)
-  if let some code ← (fuzzConfig avx512).handleCli? args then return code
+  let (avx512, without, exclude, args) := options false [] [] args
+  if let some code ← (fuzzConfig avx512 without exclude).handleCli? args then return code
 
   if args.isEmpty then return 1
 
