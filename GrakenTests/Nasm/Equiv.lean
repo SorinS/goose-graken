@@ -4,7 +4,7 @@ import GrakenTests.Nasm.Support
 meta import GrakenTests.Nasm.Support
 
 /-!
-# The NASM reader against Kraken's AT&T parser
+# The NASM code reader against Kraken's AT&T parser
 
 For each AT&T text below, Kraken's parser gives a program `p`; Kraken's Intel printer prints it, line by
 line, and `nasmOfIntel` writes that in NASM syntax; Graken's reader must then give `p` again, exactly

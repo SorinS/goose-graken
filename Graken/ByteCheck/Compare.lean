@@ -8,7 +8,7 @@ public import Kraken.X64.PrintIntel
 # Bytes against text: one instruction
 
 What it means for the bytes of one instruction, decoded by Doppio's decoder (`Doppio.Bytes.decode`), to be the
-instruction Graken's NASM reader gives for a line: the reader's instruction with its labels at their addresses is
+instruction Graken's NASM code reader gives for a line: the reader's instruction with its labels at their addresses is
 the decoder's.
 
 * Every constant of the reader's instruction becomes a number (`resolve`): each label its address, and

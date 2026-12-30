@@ -16,7 +16,7 @@ public import AsmRead.Sha256
    and goose-asm's `--prefix`), in `.text`;
 2. **its bytes are the proof's instructions**: from that symbol's address, each instruction line in turn is
    decoded by Doppio's decoder (`Doppio.Bytes.decode`) from the bytes there, in a segment that is executable and
-   not writable, and must be the instruction Graken's NASM reader (`Graken.Nasm.readText`) gives for the line
+   not writable, and must be the instruction Graken's NASM code reader (`Graken.Nasm.readText`) gives for the line
    (`Graken.ByteCheck.same`), in order, every label at the address where the decoding reaches it; a global label
    must be its symbol's address, and a local symbol of a label's name inside the file's code must be the
    label's address;
@@ -40,7 +40,7 @@ for the line's AT&T spelling and refuses the file unless that term is the reader
 same pinned file with the same reader.
 
 **Trusted, with what it uses**: this file, `Graken.ByteCheck.Compare`, `Graken.ByteCheck.Elf`, Doppio's decoder,
-Graken's NASM reader and AsmRead's SHA-256. The address of a table is found by reading the operand `[rip+d]`
+Graken's NASM code reader and AsmRead's SHA-256. The address of a table is found by reading the operand `[rip+d]`
 off the printing of its first use's decoded instruction; that reading need not be trusted, since every use is
 then compared with the reader's instruction with the table at that address.
 -/
@@ -113,7 +113,7 @@ def checkFile (f : File) (path text pfx : String) (verbose : Bool) : Report := I
     " ".intercalate (((((src[n - 1]?.getD "").splitOn ";").head!).split (fun c => c == ' ' || c == '\t')).toList.map
       (·.toString) |>.filter (!·.isEmpty))
   let at_ (n : Nat) : String := s!"{path}:{n}"
-  if let .error e := readText text then return r.fail s!"{path}: Graken's NASM reader refuses it: {e}"
+  if let .error e := readText text then return r.fail s!"{path}: Graken's NASM code reader refuses it: {e}"
   let items := (readText text).toOption.getD #[]
   -- the parts of the file, in AsmRead's conventions as asm_text_nasm reads them
   let mut phase := 0

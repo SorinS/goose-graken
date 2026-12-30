@@ -69,7 +69,7 @@ leanOptions = { weak.Elab.async = false }
 name = "Doppio"
 globs = ["Doppio.+"]
 
-# Graken's own library (Apache 2.0, not from Kraken or Doppio): the NASM
+# Graken's own library (Apache 2.0, not from Kraken or Doppio): the NASM code
 # reader (Graken.Nasm) and asm_text_nasm, AsmRead's command for NASM text
 # (Graken.Nasm.AsmText). Compiled with Elab.async off, as AsmRead is, since
 # asm_text_nasm declares constants as AsmRead's commands do.
@@ -79,13 +79,13 @@ globs = ["Graken.*"]
 leanOptions = { weak.Elab.async = false }
 
 # Graken's byte check (A5): the bytes of the functions of proved NASM files, as they sit in a linked x86-64 ELF
-# file, decoded by Doppio's decoder and compared with the instructions Graken's NASM reader gives for the
+# file, decoded by Doppio's decoder and compared with the instructions Graken's NASM code reader gives for the
 # pinned files (Graken.ByteCheck; ByteCheck.lean is its command line).
 [[lean_exe]]
 name = "byte_check"
 root = "ByteCheck"
 
-# Its tests, which lake build runs: the NASM reader against Kraken's AT&T
+# Its tests, which lake build runs: the NASM code reader against Kraken's AT&T
 # parser (the allowed list's forms, Kraken's printer and hardware corpora),
 # asm_text_nasm against asm_text (tests/nasm/asmtext) and the allowed list's
 # verdicts in both syntaxes; and bv_kernel on the bit-vector facts of x86-64

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Regenerate the NASM fixtures of Graken's tests (tests/nasm) with nasm.
 
-lake build checks the NASM reader against these files; CI has no nasm, so they
+lake build checks the NASM code reader against these files; CI has no nasm, so they
 are checked in, and this script remakes them where nasm is installed:
 
   tests/nasm/bytes/forms.asm      written by tools/nasm/Forms.lean (lake env lean):

@@ -53,7 +53,7 @@ since.
 | `X86WP` (`X86WP.*`) | the program logic over Kraken's x86-64 semantics: rules for instructions, calls and loops, contracts, the `xstep` tactic; Graken's rules for the vector and bit-manipulation instructions (`X86WP/Rules/Vec.lean`, `X86WP/Rules/Bmi.lean`) |
 | `AsmRead` (`AsmRead.*`) | `asm_text`: reads the assembly files that a MANIFEST pins by SHA-256 through Kraken's parser, refuses any instruction form not marked `allowed` in a list such as `tools/asmread/allowed-instructions.tsv`, and declares their program |
 | `ConLecheStatement` | `Heap`, `KrakenWP.Host` and `KrakenWP.Infix`, the statement modules X86WP imports |
-| `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; `Graken.ByteCheck`, the byte check of linked files (A5); see below |
+| `Graken` (`Graken.*`) | Graken's own: `Graken.Nasm`, the NASM code reader, and `asm_text_nasm` (`Graken.Nasm.AsmText`), AsmRead's command for NASM files; `Graken.ByteCheck`, the byte check of linked files (A5); see below |
 | `AsmCore`, `Arm64` (`AsmCore.*`, `Arm64`, `Arm64.Trusted.*`) | DeepMind's AArch64 model, the base its proofs trust: decoder, machine state, evaluation and step relation, Linux layers; see below |
 | `Arm64Testing` | DeepMind's instruction tests (`Arm64.Testing.Conformance.*`, `Arm64.Testing.SystemISATest`) and the harness they use |
 | `KernelSat` (`ProofLib.BV.KernelSat`) | DeepMind's `bv_kernel` tactic; see below |
@@ -86,7 +86,7 @@ rev = "<commit>"
 (semantics, tactics, parsers, and printers, which must round-trip every
 program of the hardware corpus), `Kraken/BugRepros/` and the examples;
 DeepMind's instruction tests (`Arm64Testing`, below); and Graken's own,
-`GrakenTests` (the NASM reader's, below).
+`GrakenTests` (the NASM code reader's, below).
 Kraken's differential tests check its semantics against a processor, Intel
 SDE and QEMU. They need Linux, and the x86-64 ones an x86-64 machine; see
 `Kraken/X64/Test/README.md` and `Kraken/AArch64/Test/README.md`:
@@ -338,7 +338,7 @@ not run it.
 S1 adds to Kraken's x86-64 model the integer vector and the crypto instructions
 that crypto code uses, in their legacy SSE and their VEX forms, each in every
 layer: its syntax and its semantics in Kraken (from the SDM's pseudocode),
-Kraken's AT&T parser, the NASM reader, both printers, a step rule in X86WP, the
+Kraken's AT&T parser, the NASM code reader, both printers, a step rule in X86WP, the
 rows of the allowed list (`allowed`, with the rule), the rows of the decoder,
 and tests.
 
@@ -441,7 +441,7 @@ and each name the code reaches outside it (`label! "gg_asm_division_by_zero"`
 in an `ends`) is its symbol's address. It trusts the decoder (written from the
 Intel and AMD manuals, Graken's rows cross-checked against llvm-mc and GNU
 objdump), itself (`Graken/ByteCheck/`, under 700 lines of Lean with their
-comments, compiled: a checker, not a theorem), Graken's NASM reader and
+comments, compiled: a checker, not a theorem), Graken's NASM code reader and
 AsmRead's SHA-256, the system's loader, and the prefix it is given (a wrong
 one makes it fail, not pass on other bytes). Kraken's semantics stands for
 the processor, as in every proof.
@@ -488,7 +488,7 @@ symbols, 81 instructions each) are read alike.
 
 ## Plans
 
-The NASM reader (N1), the vector and crypto instructions (S1) and the byte
+The NASM code reader (N1), the vector and crypto instructions (S1) and the byte
 check (A5) are above. The decoder reads every line goose-goose emits for its
 tests and every integer form of the allowed list. Of the allowed list's forms,
 14 lines are outside its table, all EVEX: `vpermi2b`, `vpermi2w` and `vprorq`

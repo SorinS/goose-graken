@@ -6,7 +6,7 @@ public import Kraken.X64.Parser
 public import Kraken.X64.PrintIntel
 
 /-!
-# Support for the NASM reader's tests
+# Support for the NASM code reader's tests
 
 * `nasmOfIntel`: a line of Kraken's Intel printer (`Kraken/X64/PrintIntel.lean`, GNU-flavoured Intel) in
   NASM syntax: `QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, an address of

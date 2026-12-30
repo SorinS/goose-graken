@@ -9,7 +9,7 @@ public import Graken.Nasm.Map
 public import Graken.Nasm.ATT
 
 /-!
-# Graken's NASM reader
+# Graken's NASM code reader
 
 NASM-syntax x86-64 assembly to the values of Kraken's syntax (`Instr`, `Directive`, `Program`): exactly
 those Kraken's AT&T parser gives for the same program written in AT&T syntax. `parseProgram` reads a text,

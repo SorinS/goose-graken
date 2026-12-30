@@ -13,7 +13,7 @@ meta import Kraken.X64.Parser
 
 `clmul64(a, b)` (`tests/simd/clmul/clmul64.asm`) returns in `rdx:rax` the carry-less product of two 64-bit
 polynomials over GF(2), the step of GHASH and of CRC folding: two SSE2 `movq` into xmm registers, PCLMULQDQ,
-`movq` and SSE4.1's `pextrq` back. `asm_text_nasm` reads the file, pinned by its SHA-256, through the NASM
+`movq` and SSE4.1's `pextrq` back. `asm_text_nasm` reads the file, pinned by its SHA-256, through the NASM code
 reader and the allowed list; X86WP's rules for the vector instructions (`X86WP/Rules/Vec.lean`) step
 through it; the contract says that `rdx:rax` is `BitVec.clmul a b`, Kraken's carry-less product (checked
 against Intel's white paper in `Kraken/X64/CryptoTests.lean`). The proof follows goose-lean's `add3`

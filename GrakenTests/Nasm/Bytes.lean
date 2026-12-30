@@ -8,7 +8,7 @@ import Graken.ByteCheck.Compare
 meta import Graken.ByteCheck.Compare
 
 /-!
-# The NASM reader against nasm's bytes
+# The NASM code reader against nasm's bytes
 
 For each file `tests/nasm/bytes/<name>.asm`, `tools/nasm/fixtures.py` recorded in `<name>.tsv` the bytes
 `nasm -f bin` writes for each line (at `-O0`, unless the file asks for other flags). Here every line the

@@ -26,7 +26,7 @@ text, and declares the same constants: `NAME.fn.<stem>` (each file's code), `NAM
 pins each file by its SHA-256 (`<sha256>  <name>.asm`), the stem is the name without `.asm`, and every
 instruction must be of a form the allowed list marks `allowed`.
 
-Each line is read by Graken's NASM reader (`Graken.Nasm.readLine`). Then, for an instruction:
+Each line is read by Graken's NASM code reader (`Graken.Nasm.readLine`). Then, for an instruction:
 
 1. its AT&T spelling in AsmRead's conventions (`Graken.Nasm.ATT.attLine`) goes through Kraken's parser, as
    every line of an AT&T file does (AsmRead's `krakenLine`), and Kraken's reading must be the reader's

@@ -3,7 +3,7 @@
 same file without them.
 
 goose-goose is to write '%line N+0 file.goose' before the instructions of each Goose line, so that the
-debug information nasm and goose-asm write points at the Goose source. The NASM reader takes these
+debug information nasm and goose-asm write points at the Goose source. The NASM code reader takes these
 lines as empty ones (GrakenTests/Nasm/Line.lean): the program it reads is the file's without them.
 This checks the assemblers' side, on which a check of the bytes against the proved program relies.
 For each file of tests/nasm/line and tests/nasm/asmtext/line, the file without its %line lines (each

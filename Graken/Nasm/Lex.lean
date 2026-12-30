@@ -5,7 +5,7 @@ public import Kraken.X64.Syntax
 /-!
 # NASM lines: comments, tokens, numbers
 
-The first stage of Graken's NASM reader (`Graken.Nasm`): one line of NASM text without its comment, cut
+The first stage of Graken's NASM code reader (`Graken.Nasm`): one line of NASM text without its comment, cut
 into tokens. Numbers are read as nasm 3.02 reads them:
 
 * a prefix `0x`/`0h` (hex), `0d`/`0t` (decimal), `0o`/`0q` (octal), `0b`/`0y` (binary), on a token of more
