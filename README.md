@@ -107,8 +107,9 @@ goose-goose's output, goose-asm's input and the files the proofs read are to
 be NASM text end to end. `Graken.Nasm` reads NASM-syntax x86-64 assembly into
 exactly the values Kraken's AT&T parser gives for the same program written in
 AT&T syntax (`Instr`, `Directive`, `Program`), and `asm_text_nasm` reads
-pinned NASM files as `asm_text` reads AT&T ones: the proofs do not depend on
-which syntax the file is in. Kraken's AT&T parser and AsmRead are unchanged.
+pinned NASM files as `asm_text` reads AT&T ones, but for where it puts the
+tables of a set's files (below): a proof does not depend on which syntax its
+file is in. Kraken's AT&T parser and AsmRead are unchanged.
 
 ### The reader
 
@@ -219,23 +220,41 @@ asm_text_nasm text from "../text/nasm/MANIFEST" sha256 "<MANIFEST's sha256>" all
 ```
 
 declares what `asm_text` declares (`text.fn.<stem>`, `text.code`,
-`text.rodata`, `text.labels`, `text.fns`, `text.lines`, ...), for files
-`<stem>.asm` that the MANIFEST pins; `asm_text_nasm_open ... outside [...]`
-is `asm_text_open`'s twin. Each instruction's AT&T spelling in AsmRead's
-conventions (`Graken.Nasm.ATT.attLine`: `leaq`, `cmovel`, `retq`, `callq`,
-`movabsq`, ...) goes through Kraken's parser, whose term must be the
-reader's value and is the one declared, and AsmRead's own `lexInstr`,
-`checkInstr` and allowed list judge it: an instruction is allowed or refused
-whatever the syntax it is written in. A file follows AsmRead's conventions in
-NASM's spelling: `bits 64` and `default rel` may come first, then
-`section .text`, `global f` (or `global f:function`), labels alone on their
-line, instructions, and optionally `section .rodata` with labels,
-`align n, db 0` and `db`/`dw`/`dd`/`dq` of one number each; a table is
-`<function>__<name>` or declared by `static T:data`. Inside a function a NASM
-local label `.x` (`f.x`) may stand where AsmRead's AT&T takes `f__x`.
-`%line` lines are empty lines, anywhere in a file, and the positions
-(`text.lines`, `text.rodataLines`) and the lines errors name are the file's
-own lines. `asm_file` blocks are not supported.
+`text.rodata`, `text.labels`, `text.fns`, `text.lines`, ...), and each file's
+table part, `text.rodata.<stem>`, for files `<stem>.asm` that the MANIFEST
+pins; `asm_text_nasm_open ... outside [...]` is `asm_text_open`'s twin. Each
+instruction's AT&T spelling in AsmRead's conventions
+(`Graken.Nasm.ATT.attLine`: `leaq`, `cmovel`, `retq`, `callq`, `movabsq`, ...)
+goes through Kraken's parser, whose term must be the reader's value and is the
+one declared, and AsmRead's own `lexInstr`, `checkInstr` and allowed list
+judge it: an instruction is allowed or refused whatever the syntax it is
+written in. A file follows AsmRead's conventions in NASM's spelling: `bits 64`
+and `default rel` may come first, then `section .text`, `global f` (or
+`global f:function`), labels alone on their line, instructions, and optionally
+`section .rodata` with labels, `align n, db 0` and `db`/`dw`/`dd`/`dq` of one
+number each; a table is `<function>__<name>` or declared by `static T:data`.
+Inside a function a NASM local label `.x` (`f.x`) may stand where AsmRead's
+AT&T takes `f__x`. `%line` lines are empty lines, anywhere in a file, and the
+positions (`text.lines`, `text.rodataLines`) and the lines errors name are the
+file's own lines. `asm_file` blocks are not supported.
+
+**Each file's tables are a fragment of their own.** A file's table part is
+laid out as nasm lays out the `.rodata` of the file's object: from its own
+origin, each `align n, db 0` padding with zeros to a multiple of `n` from
+there. The linker places each object's section on its own, at a multiple of
+the section's alignment (nasm's is the file's largest `align`, and at least
+4), and wherever it likes among the other objects' sections. So each part is
+`text.rodata.<stem>` (`[]` for a file without one), which a proof that reads
+a table places by its labels, as it places the file's code,
+`text.fn.<stem>`. `text.rodata` joins the parts in the MANIFEST's order with
+nothing between them, as `text.code` joins the files' code, and
+`text.rodataLabels` and `text.rodataLines` index it; it is not one placement.
+Where each part lies, and that it begins at a multiple of its alignment, only
+the linked file says: the byte check (A5, below) finds each part there by its
+labels, and requires its alignments to hold and its bytes to be the part's.
+`asm_text` lays out the tables of a set with one offset across its files, as
+if they were one object, so the two commands give the same tables when at
+most one file of the set has a table part.
 
 ### How it is tested
 
@@ -246,6 +265,7 @@ own lines. `asm_file` blocks are not supported.
 | `Equiv` | Kraken's AT&T reading, printed by Kraken's Intel printer, written in NASM syntax (`QWORD PTR [x]` is `qword [x]`, `OFFSET L` is `L`, `[rip+L]` is `[rel L]`, ...) and read back by the reader, is the same program: all 1,525 forms of the allowed list in the states `allowed` and `meaning-not-stepped`, 290 of the 306 programs of Kraken's printer corpus and 188 of the 190 of its hardware corpus (the others are those NASM cannot write, above); and 98 NASM spellings Kraken's printer does not write |
 | `Verdicts` | for the 1,578 rows of the allowed list (every state) whose AT&T line Kraken reads, AsmRead's verdict on the AT&T line and `asm_text_nasm`'s on the NASM one are the same (1,350 allowed, 228 refused) |
 | `AsmText` | AT&T and NASM twins of goose-lean's `add3.s` and `qr_step.s` and of a file with a loop, a call and a table give the same terms under `asm_text` and `asm_text_nasm`, and a file calling outside the set under `asm_text_open` and `asm_text_nasm_open`; a local label; refusals that match the AT&T twins'; the NASM twins with `%line` lines among their lines (`tests/nasm/asmtext/line`) give the same terms, with the files' own lines in `lines` and in two refusals |
+| `Tables` | two files that each have a table part (`tests/nasm/asmtext/tables`: `lo.asm`, and `hi.asm`, whose part opens with `align 8` and holds an `align 16`, so that one offset across the two would move it): the reader's view of each part, its bytes and its labels' offsets from its origin; in GNU ld's executable, lld's position-independent executable and lld's shared object of the two files' objects, every label of each part at the part's origin and the reader's offset, the origin a multiple of the part's alignment, the part's bytes there, and the byte check passing; in GNU ld's executable of the two files as one object, whose `.rodata` nasm lays out with one offset across both, hi.asm's part not where its labels put it, and the byte check failing at its lines |
 | `Bytes` | the bytes `nasm -f bin` wrote for each line of `tests/nasm/bytes`, decoded by Doppio's decoder, are the reader's instruction (labels at their addresses, immediates modulo their width): 1,510 forms of the allowed list, 153 lines of hand-written programs with their data words, 179 lines of the shift and rotate group (`shifts.asm`), 297 lines of the other integer rows Graken added (`integer.asm`), and the 638 distinct lines goose-goose emits for its tests (`goose-goose.asm`, at nasm's default `-Ox`), none of them outside the decoder's table; 14 lines of the forms, EVEX, are outside it (under Plans); the lines marked `divergent:` differ as the table above says |
 | `Reject` | the reader refuses the 39 lines of `tests/nasm/reject/nasm-refuses.asm` that nasm refuses, the 44 of `reader-refuses.asm` that nasm assembles, and the 35 `%line` lines of `line.asm`, 15 of which nasm refuses and 20 it takes, each message beside nasm's |
 | `Line` | the reader refuses the lines nasm does not read as one: a line ending in `\`, even in a comment, and a carriage return, NUL or ^Z, each beside the bytes nasm writes for it; it reads the line number, increment and file name of nine forms of `%line` as nasm 3.02's DWARF line table has them, each an empty line, and refuses the preprocessor's other directives as before; its line numbers and errors after `%line` lines are the text's own lines; and the files of `tests/nasm/line` (two functions as goose-goose writes them, with 14 `%line` lines among them; every form above) and of `tests/nasm/asmtext/line`, read with and without their `%line` lines, give the same items, the same program and the same AT&T lines, which Kraken's parser reads as that program (but bytes, which it has no directive for) |
@@ -381,7 +401,7 @@ For every file the MANIFEST pins (each checked against its SHA-256):
 | its symbol | the file's code begins with a global label, and exactly one symbol of the executable has that name (prefixed), in `.text` |
 | its instructions | from that address, each instruction line's bytes, decoded by Doppio's decoder, are the instruction Graken's reader gives for the line, in order (`Graken.ByteCheck.same`: the labels at their addresses, the immediates of narrow operations modulo their width, which is all Kraken reads of them, and nothing else normalized); each label is where the decoding reaches it; a global label is at its symbol, and a local symbol with a label's name inside the file's code is at the label |
 | its calls out | each name the file declares `extern` is the one symbol of that name (prefixed), and every call, jump or RIP-relative operand that names it reaches exactly that address: the relocations the linker applied, checked rather than trusted |
-| its tables | the file's `.rodata`, laid out as nasm lays it out (words of one number, `align n, db 0`), is at the address its first use reaches; every `align` holds there, every use reaches its label, and the executable holds the table byte for byte |
+| its tables | the file's `.rodata`, laid out as nasm lays out the file's object's (words of one number, `align n, db 0`, from the file's own origin), which is how `asm_text_nasm` lays out the file's table part, is at the address its first use reaches; every `align` holds there, every use reaches its label, and the executable holds the table byte for byte |
 
 It prints a line for each file (with `-v` every instruction, its address and
 bytes), and for each failure `FAIL`, the file's line and why; it exits with 1
@@ -433,9 +453,16 @@ corruptions of the GNU executable, made in memory, to fail at its line: a byte
 of an instruction (`shl eax, 17` for `shl eax, 16`), a call pointed at another
 function, a jump one byte short, a byte of a table, the use that places a
 table moved by 8 bytes, the code's segment made writable, a MANIFEST that is
-not the one pinned. goose-lean's link test runs `byte_check` on every program
-`goose build` links and every JIT library `goose run` loads, with nasm and
-with goose-asm, and on corrupted copies of them.
+not the one pinned. The script also links, apart, `tests/nasm/asmtext/tables`,
+two files that each have a table part: each file as its own object
+(`tables-gnu.elf`, `tables-lld-pie.elf`, `tables-lld-so.elf`), where the check
+must pass and each part must be where `asm_text_nasm` puts it, and the two as
+one object (`tables-one-object.elf`, from `tests/bytecheck/tables-one-object.asm`,
+which includes both), whose `.rodata` nasm lays out with one offset across
+both files, where the check must fail at the second file's table
+(`GrakenTests/Tables.lean`). goose-lean's link test runs `byte_check`
+on every program `goose build` links and every JIT library `goose run` loads,
+with nasm and with goose-asm, and on corrupted copies of them.
 
 The ELF reader is trusted, so two other readers check it:
 `tools/bytecheck/crosscheck.py BYTE_CHECK EXECUTABLE ARG...` (`READELF=`,
@@ -445,7 +472,8 @@ requires `readelf -s` to give each file's symbol the same address, `objdump -d`
 to decode an instruction with the same bytes at each address, and
 `objdump -s` to show each table line's bytes there. With GNU binutils 2.47
 and with LLVM 23's tools, the three fixtures (11 symbols, 117 instructions,
-16 table lines each) and the eight programs of goose-lean's link test (8
+16 table lines each), the three of the tables set (2 symbols, 9 instructions,
+8 table lines each) and the eight programs of goose-lean's link test (8
 symbols, 81 instructions each) are read alike.
 
 ## Plans
