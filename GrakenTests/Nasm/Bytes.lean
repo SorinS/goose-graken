@@ -4,6 +4,8 @@ import GrakenTests.Nasm.Support
 meta import GrakenTests.Nasm.Support
 import Doppio.Bytes.Decode
 meta import Doppio.Bytes.Decode
+import Graken.ByteCheck.Compare
+meta import Graken.ByteCheck.Compare
 
 /-!
 # The NASM reader against nasm's bytes
@@ -20,6 +22,9 @@ the decoder's instruction must be the reader's, with
 * the immediates of an operation narrower than 64 bits taken modulo `2 ^ width` (the decoder gives
   `0..2^width-1`, Kraken's parser and the reader the number as written; Kraken reads the low bits only).
 
+That comparison is `Graken.ByteCheck.same` (`Graken/ByteCheck/Compare.lean`), the one the byte check of linked
+files (A5) makes.
+
 Data words are compared with their bytes. A line the decoder has no row for is counted, by mnemonic: the
 decoder reads the opcode rows of Doppio's own program and those Graken added (`Doppio/Bytes/Decode.lean`), and
 no others (no EVEX, ...). The lines marked `divergent:` in a fixture are those whose instruction nasm writes
@@ -28,7 +33,7 @@ otherwise than the text says; each must differ from the decoder's reading, and a
 may be outside the decoder's table.
 -/
 
-open Lean Meta Kraken.X64 Graken.Nasm GrakenTests.Nasm Doppio.Bytes
+open Lean Meta Kraken.X64 Graken.Nasm GrakenTests.Nasm Doppio.Bytes Graken.ByteCheck
 
 def hexVal (c : Char) : Nat :=
   if c.isDigit then c.toNat - '0'.toNat else c.toLower.toNat - 'a'.toNat + 10
@@ -46,52 +51,6 @@ def readTsv (text : String) : Array (Nat × Nat × List Nat) :=
       | some n, some o => some (n, o, hexBytes h.toList)
       | _, _ => none
     | _ => none
-
-def evalC (addr : Std.HashMap String Int) (next : Int) : ConstExpr → Option Int
-  | .label l => addr[l]?
-  | .int64 i => some i.toInt
-  | .after_current_instruction => some next
-  | .add a b => do return (← evalC addr next a) + (← evalC addr next b)
-  | .sub a b => do return (← evalC addr next a) - (← evalC addr next b)
-
-/-- Every constant a number: the labels at their addresses, `after_current_instruction` at `next`. -/
-def resolve (addr : Std.HashMap String Int) (next : Int) (i : Instr) : Instr :=
-  mapInstr ⟨fun e => match evalC addr next e with | some v => .int64 (Int64.ofInt v) | none => e, id⟩ i
-
-def immMod (bits : Nat) : ConstExpr → ConstExpr
-  | .int64 v => .int64 (Int64.ofNat (v.toInt % (2 ^ bits : Int)).toNat)
-  | e => e
-
-/-- The immediates of an operation narrower than 64 bits, and the 8-bit counts, modulo their width. -/
-def normOp {w : Width} (op : Operation w) : Operation w :=
-  let o (x : Operand w) : Operand w := match x with
-    | .imm v => .imm (if w == .W64 then v else immMod w.bits v)
-    | x => x
-  let c (x : ShiftCountExpr) : ShiftCountExpr := match x with
-    | .imm8 v => .imm8 (immMod 8 v)
-    | x => x
-  match op with
-  | .mov d s => .mov d (o s) | .push s => .push (o s)
-  | .add d s => .add d (o s) | .adc d s => .adc d (o s) | .sub d s => .sub d (o s) | .sbb d s => .sbb d (o s)
-  | .and d s => .and d (o s) | .or d s => .or d (o s) | .xor d s => .xor d (o s)
-  | .cmp a b => .cmp a (o b) | .test a b => .test a (o b) | .imul d a b => .imul d a (o b)
-  | .bt a b => .bt a (o b) | .bts d s => .bts d (o s) | .btr d s => .btr d (o s) | .btc d s => .btc d (o s)
-  | .shl d x => .shl d (c x) | .shr d x => .shr d (c x) | .sar d x => .sar d (c x)
-  | .rol d x => .rol d (c x) | .ror d x => .ror d (c x) | .rcl d x => .rcl d (c x) | .rcr d x => .rcr d (c x)
-  | .shld d s x => .shld d s (c x) | .shrd d s x => .shrd d s (c x)
-  | .rorx d s i => .rorx d s (immMod 8 i)
-  | op => op
-
-def norm : Instr → Instr
-  | .regular aw w op => .regular aw w (normOp op)
-  | i => i
-
-def showI (i : Instr) : String := toString (Kraken.Directive.instr i : Directive)
-
-/-- The little-endian bytes of `v` modulo `2 ^ (8 * k)`. -/
-def leBytes (k : Nat) (v : Int) : List Nat :=
-  let u := (v % (2 ^ (8 * k) : Int)).toNat
-  (List.range k).map fun j => u / 256 ^ j % 256
 
 /-- Check one fixture; its summary. -/
 def checkFixture (name : String) : MetaM String := do
@@ -125,14 +84,8 @@ def checkFixture (name : String) : MetaM String := do
         undecodable := undecodable.insert mn (undecodable.getD mn 0 + 1)
       | some (d, len) =>
         let next : Int := off + len
-        let ok : Bool := len == bs.length && match d, i with
-          | .instr j, i => norm j == norm (resolve addr next i)
-          | .jcc cc rel, .regular _ _ (.jcc cc' l) => cc == cc' && addr[l]?.map (· - next) == some rel.toInt
-          | .jrcxz rel, .regular aw _ (.jrcxz l) => aw == .W64 && addr[l]?.map (· - next) == some rel.toInt
-          | _, _ => false
-        let got := match d with
-          | .instr j => showI j | .jcc cc rel => s!"j{cc} {rel.toInt} (distance)"
-          | .jrcxz rel => s!"jrcxz {rel.toInt} (distance)" | .syscall => "syscall"
+        let ok : Bool := len == bs.length && Graken.ByteCheck.same addr next d i
+        let got := showD d
         if ok && isDivergent n then wrong := wrong.push s!"line {n}: '{text}' is marked divergent but reads the same"
         else if ok then same := same + 1
         else if isDivergent n then divergent := divergent.push s!"  {text}  ->  {got}"
