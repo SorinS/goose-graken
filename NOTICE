@@ -214,6 +214,10 @@ hold text adapted from the projects above, and say so in their header:
                             the instruction lines goose-goose
                             (github.com/SorinS/goose-goose) emits for its
                             tests, at the commit its header names.
+  tests/bytecheck/grid_cell/, tests/bytecheck/hash_rounds/
+                            goose-lean's asm/text/grid_cell/ and
+                            asm/text/hash_rounds/ (goose-goose's files and
+                            their MANIFESTs), unchanged.
   GrakenTests/Demo/Clmul.lean
                             follows the proof of goose-lean's
                             asm/GooseAsm/Add3.lean.
