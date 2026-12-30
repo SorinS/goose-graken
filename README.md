@@ -437,6 +437,17 @@ not the one pinned. goose-lean's link test runs `byte_check` on every program
 `goose build` links and every JIT library `goose run` loads, with nasm and
 with goose-asm, and on corrupted copies of them.
 
+The ELF reader is trusted, so two other readers check it:
+`tools/bytecheck/crosscheck.py BYTE_CHECK EXECUTABLE ARG...` (`READELF=`,
+`OBJDUMP=`; not in CI, which has neither) runs `byte_check -v`, which prints
+every instruction and every table line with its address and bytes, and
+requires `readelf -s` to give each file's symbol the same address, `objdump -d`
+to decode an instruction with the same bytes at each address, and
+`objdump -s` to show each table line's bytes there. With GNU binutils 2.47
+and with LLVM 23's tools, the three fixtures (11 symbols, 117 instructions,
+16 table lines each) and the eight programs of goose-lean's link test (8
+symbols, 81 instructions each) are read alike.
+
 ## Plans
 
 The NASM reader (N1), the vector and crypto instructions (S1) and the byte
